@@ -69,11 +69,8 @@ RAW_BEDROCK_PLAN = {
 
 
 def _make_bedrock_response(content: str) -> dict:
-    body_mock = MagicMock()
-    body_mock.read.return_value = json.dumps({
-        "output": {"message": {"content": [{"type": "text", "text": content}]}}
-    }).encode("utf-8")
-    return {"body": body_mock}
+    """Build a mock Bedrock Converse API response."""
+    return {"output": {"message": {"role": "assistant", "content": [{"text": content}]}}}
 
 
 def _make_db(profile=PROFILE, resources=None):
@@ -238,21 +235,21 @@ class TestParseDurationHours:
 class TestInvokeBedrockPlanner:
     def test_returns_parsed_plan_on_success(self):
         bedrock_client = MagicMock()
-        bedrock_client.invoke_model.return_value = _make_bedrock_response(json.dumps(RAW_BEDROCK_PLAN))
+        bedrock_client.converse.return_value = _make_bedrock_response(json.dumps(RAW_BEDROCK_PLAN))
         result = invoke_bedrock_planner("test prompt", bedrock_client)
         assert result is not None
         assert "dailySchedule" in result
 
     def test_returns_none_on_client_error(self):
         bedrock_client = MagicMock()
-        bedrock_client.invoke_model.side_effect = ClientError(
+        bedrock_client.converse.side_effect = ClientError(
             {"Error": {"Code": "ThrottlingException", "Message": "throttled"}}, "InvokeModel"
         )
         assert invoke_bedrock_planner("test", bedrock_client) is None
 
     def test_returns_none_on_non_json_response(self):
         bedrock_client = MagicMock()
-        bedrock_client.invoke_model.return_value = _make_bedrock_response("sorry, I cannot help")
+        bedrock_client.converse.return_value = _make_bedrock_response("sorry, I cannot help")
         assert invoke_bedrock_planner("test", bedrock_client) is None
 
 
@@ -280,7 +277,7 @@ class TestHandler:
             db = _make_db()
             MockDB.return_value = db
             bedrock_client = MagicMock()
-            bedrock_client.invoke_model.return_value = _make_bedrock_response(json.dumps(RAW_BEDROCK_PLAN))
+            bedrock_client.converse.return_value = _make_bedrock_response(json.dumps(RAW_BEDROCK_PLAN))
             mock_boto3.client.return_value = bedrock_client
             result = handler(_auth_event(), None)
             assert result["statusCode"] == 201
@@ -291,7 +288,7 @@ class TestHandler:
             db = _make_db()
             MockDB.return_value = db
             bedrock_client = MagicMock()
-            bedrock_client.invoke_model.side_effect = Exception("Bedrock down")
+            bedrock_client.converse.side_effect = Exception("Bedrock down")
             mock_boto3.client.return_value = bedrock_client
             result = handler(_auth_event(), None)
             assert result["statusCode"] == 503
@@ -304,7 +301,7 @@ class TestHandler:
             db = _make_db()
             MockDB.return_value = db
             bedrock_client = MagicMock()
-            bedrock_client.invoke_model.return_value = _make_bedrock_response(json.dumps(RAW_BEDROCK_PLAN))
+            bedrock_client.converse.return_value = _make_bedrock_response(json.dumps(RAW_BEDROCK_PLAN))
             mock_boto3.client.return_value = bedrock_client
             handler(_auth_event(), None)
             db.put_item.assert_called_once()

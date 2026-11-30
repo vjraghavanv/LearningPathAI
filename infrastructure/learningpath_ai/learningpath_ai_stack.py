@@ -21,6 +21,7 @@ import subprocess
 import sys
 
 import aws_cdk as cdk
+import jsii
 from aws_cdk import (
     aws_dynamodb as dynamodb,
     aws_iam as iam,
@@ -34,6 +35,9 @@ from aws_cdk import (
     aws_amplify as amplify,
     aws_events as events,
     aws_events_targets as events_targets,
+    aws_lambda_destinations as destinations,
+    aws_sns_subscriptions as sns_subs,
+    aws_sqs as sqs,
 )
 from constructs import Construct
 
@@ -56,7 +60,11 @@ LAMBDA_FUNCTIONS = [
 BEDROCK_NOVA_LITE_ARN = "arn:aws:bedrock:*::foundation-model/amazon.nova-lite-v1:0"
 
 
-class _LocalLambdaBundler(cdk.ILocalBundling):
+# jsii interfaces are implemented with @jsii.implements, not by subclassing;
+# subclassing made every non-test synth fail with "Don't know how to convert
+# object to JSON" (the bundler could never run).
+@jsii.implements(cdk.ILocalBundling)
+class _LocalLambdaBundler:
     """
     Bundles a Lambda function locally (no Docker required).
 
@@ -161,6 +169,15 @@ class LearningPathAiStack(cdk.Stack):
         is_production: bool = bool(self.node.try_get_context("is_production"))
 
         # ------------------------------------------------------------------ #
+        # 0. Amplify frontend hosting (created first: its URL is the only
+        #    allowed CORS origin for the API and Lambdas — SEC03-BP03)
+        # ------------------------------------------------------------------ #
+        self.amplify_app, self.amplify_branch = self._create_amplify_app()
+        self.allowed_origin: str = self.node.try_get_context("allowed_origin") or cdk.Fn.sub(
+            "https://main.${AppId}.amplifyapp.com", {"AppId": self.amplify_app.attr_app_id}
+        )
+
+        # ------------------------------------------------------------------ #
         # 1. DynamoDB
         # ------------------------------------------------------------------ #
         self.table = self._create_dynamodb(is_production)
@@ -174,6 +191,11 @@ class LearningPathAiStack(cdk.Stack):
         # 3. Placeholder Lambda functions
         # ------------------------------------------------------------------ #
         self.functions = self._create_placeholder_lambdas()
+
+        # ------------------------------------------------------------------ #
+        # 3b. Failure destinations for async invokes (REL11-BP03, REL05-BP04)
+        # ------------------------------------------------------------------ #
+        self.async_dlq = self._create_async_failure_handling()
 
         # ------------------------------------------------------------------ #
         # 4. API Gateway + WAF
@@ -194,11 +216,6 @@ class LearningPathAiStack(cdk.Stack):
         # 7. CloudWatch Alarms + SNS
         # ------------------------------------------------------------------ #
         self._create_alarms()
-
-        # ------------------------------------------------------------------ #
-        # 8. Amplify frontend hosting
-        # ------------------------------------------------------------------ #
-        self.amplify_app, self.amplify_branch = self._create_amplify_app()
 
         # ------------------------------------------------------------------ #
         # 9. Stack outputs
@@ -356,26 +373,11 @@ class LearningPathAiStack(cdk.Stack):
             "search-service": self.roles["search_service_role"],
         }
 
+        # The former loop of inline placeholder functions was removed: it
+        # created a second Lambda with the same function_name for every
+        # real function below (CloudFormation-Validate E3019; Well-Architected
+        # REL08-BP05). Only the real handlers are defined now.
         functions: dict[str, lambda_.Function] = {}
-        for name in LAMBDA_FUNCTIONS:
-            fn = lambda_.Function(
-                self,
-                f"{_pascal(name)}Function",
-                function_name=f"learningpath-ai-{name}",
-                runtime=lambda_.Runtime.PYTHON_3_11,
-                handler="index.handler",
-                code=lambda_.Code.from_inline(
-                    "def handler(event, context):\n    return {'statusCode': 200, 'body': 'placeholder'}\n"
-                ),
-                role=role_map[name],
-                environment={
-                    "TABLE_NAME": self.table.table_name,
-                    "BEDROCK_MODEL_ID": "amazon.nova-lite-v1:0",
-                },
-                timeout=cdk.Duration.seconds(30),
-                description=f"LearningPath AI — {name} (placeholder)",
-            )
-            functions[name] = fn
 
         # ---- Wire AI_Planner with real handler code -----------------------
         ai_planner_fn = lambda_.Function(
@@ -383,11 +385,13 @@ class LearningPathAiStack(cdk.Stack):
             "AiPlannerRealFunction",
             function_name="learningpath-ai-ai-planner",
             runtime=lambda_.Runtime.PYTHON_3_11,
+            tracing=lambda_.Tracing.ACTIVE,  # OPS01-BP04 / REL06-BP07
             handler="ai_planner.handler.handler",
             code=_lambda_code("ai_planner"),
             role=role_map["ai-planner"],
             environment={
                 "DYNAMODB_TABLE_NAME": self.table.table_name,
+                "ALLOWED_ORIGIN": self.allowed_origin,
                 "BEDROCK_MODEL_ID": "amazon.nova-lite-v1:0",
             },
             timeout=cdk.Duration.seconds(60),
@@ -401,11 +405,13 @@ class LearningPathAiStack(cdk.Stack):
             "CareerGoalManagerRealFunction",
             function_name="learningpath-ai-career-goal-manager",
             runtime=lambda_.Runtime.PYTHON_3_11,
+            tracing=lambda_.Tracing.ACTIVE,  # OPS01-BP04 / REL06-BP07
             handler="career_goal_manager.handler.handler",
             code=_lambda_code("career_goal_manager"),
             role=role_map["career-goal-manager"],
             environment={
                 "DYNAMODB_TABLE_NAME": self.table.table_name,
+                "ALLOWED_ORIGIN": self.allowed_origin,
                 "BEDROCK_MODEL_ID": "amazon.nova-lite-v1:0",
                 "AI_PLANNER_FUNCTION_NAME": "learningpath-ai-ai-planner",
             },
@@ -429,11 +435,13 @@ class LearningPathAiStack(cdk.Stack):
             "AiAnalyzerRealFunction",
             function_name="learningpath-ai-ai-analyzer",
             runtime=lambda_.Runtime.PYTHON_3_11,
+            tracing=lambda_.Tracing.ACTIVE,  # OPS01-BP04 / REL06-BP07
             handler="ai_analyzer.handler.handler",
             code=_lambda_code("ai_analyzer"),
             role=role_map["ai-analyzer"],
             environment={
                 "DYNAMODB_TABLE_NAME": self.table.table_name,
+                "ALLOWED_ORIGIN": self.allowed_origin,
                 "BEDROCK_MODEL_ID": "amazon.nova-lite-v1:0",
             },
             timeout=cdk.Duration.seconds(30),
@@ -447,11 +455,13 @@ class LearningPathAiStack(cdk.Stack):
             "ResourceManagerRealFunction",
             function_name="learningpath-ai-resource-manager",
             runtime=lambda_.Runtime.PYTHON_3_11,
+            tracing=lambda_.Tracing.ACTIVE,  # OPS01-BP04 / REL06-BP07
             handler="resource_manager.handler.handler",
             code=_lambda_code("resource_manager"),
             role=role_map["resource-manager"],
             environment={
                 "DYNAMODB_TABLE_NAME": self.table.table_name,
+                "ALLOWED_ORIGIN": self.allowed_origin,
                 "BEDROCK_MODEL_ID": "amazon.nova-lite-v1:0",
                 "AI_ANALYZER_FUNCTION_NAME": f"learningpath-ai-ai-analyzer",
             },
@@ -477,11 +487,13 @@ class LearningPathAiStack(cdk.Stack):
             "DashboardApiRealFunction",
             function_name="learningpath-ai-dashboard-api",
             runtime=lambda_.Runtime.PYTHON_3_11,
+            tracing=lambda_.Tracing.ACTIVE,  # OPS01-BP04 / REL06-BP07
             handler="dashboard_api.handler.handler",
             code=_lambda_code("dashboard_api"),
             role=role_map["dashboard-api"],
             environment={
                 "DYNAMODB_TABLE_NAME": self.table.table_name,
+                "ALLOWED_ORIGIN": self.allowed_origin,
             },
             # 3-second target (Requirement 5.5) — allow headroom for cold starts
             timeout=cdk.Duration.seconds(10),
@@ -495,11 +507,13 @@ class LearningPathAiStack(cdk.Stack):
             "ProgressTrackerRealFunction",
             function_name="learningpath-ai-progress-tracker",
             runtime=lambda_.Runtime.PYTHON_3_11,
+            tracing=lambda_.Tracing.ACTIVE,  # OPS01-BP04 / REL06-BP07
             handler="progress_tracker.handler.handler",
             code=_lambda_code("progress_tracker"),
             role=role_map["progress-tracker"],
             environment={
                 "DYNAMODB_TABLE_NAME": self.table.table_name,
+                "ALLOWED_ORIGIN": self.allowed_origin,
                 "AI_PLANNER_FUNCTION_NAME": "learningpath-ai-ai-planner",
             },
             timeout=cdk.Duration.seconds(30),
@@ -523,11 +537,13 @@ class LearningPathAiStack(cdk.Stack):
             "SearchServiceRealFunction",
             function_name="learningpath-ai-search-service",
             runtime=lambda_.Runtime.PYTHON_3_11,
+            tracing=lambda_.Tracing.ACTIVE,  # OPS01-BP04 / REL06-BP07
             handler="search_service.handler.handler",
             code=_lambda_code("search_service"),
             role=role_map["search-service"],
             environment={
                 "DYNAMODB_TABLE_NAME": self.table.table_name,
+                "ALLOWED_ORIGIN": self.allowed_origin,
             },
             # 2-second target (Requirement 8.5) — allow headroom for cold starts
             timeout=cdk.Duration.seconds(10),
@@ -553,6 +569,35 @@ class LearningPathAiStack(cdk.Stack):
         return functions
 
     # ---------------------------------------------------------------------- #
+    # Async failure handling — Well-Architected REL11-BP03 / REL05-BP04
+    # ---------------------------------------------------------------------- #
+    def _create_async_failure_handling(self) -> sqs.Queue:
+        """
+        Give every asynchronously invoked function an on-failure destination.
+
+        ai-analyzer and ai-planner are invoked with InvocationType="Event"
+        by other Lambdas, and progress-tracker by EventBridge. Without a
+        destination, an event that still fails after Lambda's retries is
+        dropped silently. Failed events now land in one encrypted SQS queue
+        (alarmed in _create_alarms) and stop being retried after one hour.
+        """
+        dlq = sqs.Queue(
+            self,
+            "AsyncFailureQueue",
+            queue_name="LearningPathAI-AsyncFailures",
+            encryption=sqs.QueueEncryption.SQS_MANAGED,
+            enforce_ssl=True,
+            retention_period=cdk.Duration.days(14),
+        )
+        for name in ("ai-analyzer", "ai-planner", "progress-tracker"):
+            self.functions[name].configure_async_invoke(
+                on_failure=destinations.SqsDestination(dlq),
+                max_event_age=cdk.Duration.hours(1),
+                retry_attempts=2,
+            )
+        return dlq
+
+    # ---------------------------------------------------------------------- #
     # API Gateway + WAF — subtask 1.4 / task 10
     # ---------------------------------------------------------------------- #
     def _create_api_gateway(self) -> apigateway.RestApi:
@@ -576,6 +621,7 @@ class LearningPathAiStack(cdk.Stack):
             "AuthAuthorizerFunction",
             function_name="learningpath-ai-auth-authorizer",
             runtime=lambda_.Runtime.PYTHON_3_11,
+            tracing=lambda_.Tracing.ACTIVE,  # OPS01-BP04 / REL06-BP07
             handler="auth_authorizer.handler.handler",
             code=_lambda_code("auth_authorizer"),
             role=authorizer_role,
@@ -584,19 +630,45 @@ class LearningPathAiStack(cdk.Stack):
             description="LearningPath AI — Lambda authorizer (validates Authorization header)",
         )
 
+        # Access log group for every API request (SEC04-BP01)
+        api_access_logs = logs.LogGroup(
+            self,
+            "ApiAccessLogs",
+            log_group_name="/aws/apigateway/LearningPathAI-API/prod",
+            retention=logs.RetentionDays.ONE_MONTH,
+            removal_policy=cdk.RemovalPolicy.DESTROY,
+        )
+
         # REST API
         api = apigateway.RestApi(
             self,
             "LearningPathAIApi",
             rest_api_name="LearningPathAI-API",
             description="LearningPath AI REST API",
+            # Access logging needs the account-level API Gateway CloudWatch role.
+            cloud_watch_role=True,
             deploy_options=apigateway.StageOptions(
                 stage_name="prod",
                 throttling_rate_limit=1.67,   # 100 req/min ≈ 1.67 req/s
                 throttling_burst_limit=10,
+                tracing_enabled=True,  # X-Ray (OPS01-BP04)
+                access_log_destination=apigateway.LogGroupLogDestination(api_access_logs),
+                access_log_format=apigateway.AccessLogFormat.json_with_standard_fields(
+                    caller=False,
+                    http_method=True,
+                    ip=True,
+                    protocol=True,
+                    request_time=True,
+                    resource_path=True,
+                    response_length=True,
+                    status=True,
+                    user=True,
+                ),
             ),
             default_cors_preflight_options=apigateway.CorsOptions(
-                allow_origins=apigateway.Cors.ALL_ORIGINS,
+                # Only the Amplify frontend may call the API from a browser
+                # (SEC03-BP03); override with -c allowed_origin=... for local dev.
+                allow_origins=[self.allowed_origin],
                 allow_methods=apigateway.Cors.ALL_METHODS,
                 allow_headers=[
                     "Content-Type",
@@ -694,9 +766,74 @@ class LearningPathAiStack(cdk.Stack):
                         metric_name="AWSManagedRulesCommonRuleSet",
                         sampled_requests_enabled=True,
                     ),
+                ),
+                # Known exploit payloads (e.g. Log4j, bad Host headers) — SEC05-BP03
+                wafv2.CfnWebACL.RuleProperty(
+                    name="AWSManagedRulesKnownBadInputsRuleSet",
+                    priority=2,
+                    override_action=wafv2.CfnWebACL.OverrideActionProperty(none={}),
+                    statement=wafv2.CfnWebACL.StatementProperty(
+                        managed_rule_group_statement=wafv2.CfnWebACL.ManagedRuleGroupStatementProperty(
+                            vendor_name="AWS",
+                            name="AWSManagedRulesKnownBadInputsRuleSet",
+                        )
+                    ),
+                    visibility_config=wafv2.CfnWebACL.VisibilityConfigProperty(
+                        cloud_watch_metrics_enabled=True,
+                        metric_name="AWSManagedRulesKnownBadInputsRuleSet",
+                        sampled_requests_enabled=True,
+                    ),
+                ),
+                # Per-IP rate limit protecting the Bedrock-backed routes. Starts in
+                # COUNT mode so a classroom behind one NAT is not blocked by
+                # accident; deploy with -c waf_rate_block=true to enforce.
+                wafv2.CfnWebACL.RuleProperty(
+                    name="PerIpRateLimit",
+                    priority=3,
+                    action=(
+                        wafv2.CfnWebACL.RuleActionProperty(block={})
+                        if self.node.try_get_context("waf_rate_block")
+                        else wafv2.CfnWebACL.RuleActionProperty(count={})
+                    ),
+                    statement=wafv2.CfnWebACL.StatementProperty(
+                        rate_based_statement=wafv2.CfnWebACL.RateBasedStatementProperty(
+                            aggregate_key_type="IP",
+                            limit=300,  # requests per 5 minutes per IP
+                        )
+                    ),
+                    visibility_config=wafv2.CfnWebACL.VisibilityConfigProperty(
+                        cloud_watch_metrics_enabled=True,
+                        metric_name="PerIpRateLimit",
+                        sampled_requests_enabled=True,
+                    ),
+                ),
+            ],
+        )
+
+        # WAF request logging (SEC04-BP01). The log group name must start
+        # with "aws-waf-logs-" and the ARN must not carry the ":*" suffix.
+        waf_log_group_name = "aws-waf-logs-learningpath-ai"
+        waf_logs = logs.LogGroup(
+            self,
+            "WafLogs",
+            log_group_name=waf_log_group_name,
+            retention=logs.RetentionDays.ONE_MONTH,
+            removal_policy=cdk.RemovalPolicy.DESTROY,
+        )
+        waf_logging = wafv2.CfnLoggingConfiguration(
+            self,
+            "WafLoggingConfiguration",
+            resource_arn=web_acl.attr_arn,
+            log_destination_configs=[
+                cdk.Stack.of(self).format_arn(
+                    service="logs",
+                    resource="log-group",
+                    resource_name=waf_log_group_name,
+                    arn_format=cdk.ArnFormat.COLON_RESOURCE_NAME,
                 )
             ],
         )
+        waf_logging.node.add_dependency(waf_logs)
 
         # Associate WAF with the API Gateway stage
         wafv2.CfnWebACLAssociation(
@@ -981,6 +1118,19 @@ class LearningPathAiStack(cdk.Stack):
             display_name="LearningPath AI Alerts",
         )
 
+        # Someone must receive the alerts (OPS06-BP03 / REL11-BP06). The email
+        # address is a deploy-time parameter, never hard-coded.
+        alert_email = cdk.CfnParameter(
+            self,
+            "AlertEmail",
+            type="String",
+            description="Email address that receives LearningPath AI alarm notifications",
+            allowed_pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$",
+            constraint_description="Must be a valid email address",
+        )
+        alert_topic.add_subscription(sns_subs.EmailSubscription(alert_email.value_as_string))
+        alarm_action = cw_actions.SnsAction(alert_topic)
+
         for name in LAMBDA_FUNCTIONS:
             fn = self.functions[name]
 
@@ -1015,11 +1165,73 @@ class LearningPathAiStack(cdk.Stack):
                 alarm_description=f"Lambda error rate > 5% for {name}",
                 metric=error_rate,
                 threshold=5,
-                evaluation_periods=1,
+                # 3 of 5 datapoints: fewer false alarms from a single bad minute (OPS06-BP01)
+                evaluation_periods=5,
+                datapoints_to_alarm=3,
                 comparison_operator=cloudwatch.ComparisonOperator.GREATER_THAN_THRESHOLD,
                 treat_missing_data=cloudwatch.TreatMissingData.NOT_BREACHING,
             )
-            alarm.add_alarm_action(cw_actions.SnsAction(alert_topic))
+            alarm.add_alarm_action(alarm_action)
+
+        api_dims = {"ApiName": "LearningPathAI-API", "Stage": "prod"}
+
+        # API-level 5XX errors as seen by users (REL06-BP03)
+        api_5xx = cloudwatch.Alarm(
+            self,
+            "Api5xxAlarm",
+            alarm_name="LearningPathAI-API-5XX",
+            alarm_description="API Gateway returned 5XX errors in 3 of 5 minutes",
+            metric=cloudwatch.Metric(
+                namespace="AWS/ApiGateway",
+                metric_name="5XXError",
+                dimensions_map=api_dims,
+                statistic="Sum",
+                period=cdk.Duration.minutes(1),
+            ),
+            threshold=0,
+            evaluation_periods=5,
+            datapoints_to_alarm=3,
+            comparison_operator=cloudwatch.ComparisonOperator.GREATER_THAN_THRESHOLD,
+            treat_missing_data=cloudwatch.TreatMissingData.NOT_BREACHING,
+        )
+        api_5xx.add_alarm_action(alarm_action)
+
+        # API p95 latency against the 3 s dashboard target (PERF01-BP04)
+        api_latency = cloudwatch.Alarm(
+            self,
+            "ApiLatencyP95Alarm",
+            alarm_name="LearningPathAI-API-Latency-p95",
+            alarm_description="API Gateway p95 latency above 3000 ms in 3 of 5 periods",
+            metric=cloudwatch.Metric(
+                namespace="AWS/ApiGateway",
+                metric_name="Latency",
+                dimensions_map=api_dims,
+                statistic="p95",
+                period=cdk.Duration.minutes(5),
+            ),
+            threshold=3000,
+            evaluation_periods=5,
+            datapoints_to_alarm=3,
+            comparison_operator=cloudwatch.ComparisonOperator.GREATER_THAN_THRESHOLD,
+            treat_missing_data=cloudwatch.TreatMissingData.NOT_BREACHING,
+        )
+        api_latency.add_alarm_action(alarm_action)
+
+        # Any event in the async failure queue means an analysis or plan was lost
+        dlq_alarm = cloudwatch.Alarm(
+            self,
+            "AsyncFailureQueueAlarm",
+            alarm_name="LearningPathAI-AsyncFailures",
+            alarm_description="Failed async Lambda events are waiting in the failure queue",
+            metric=self.async_dlq.metric_approximate_number_of_messages_visible(
+                period=cdk.Duration.minutes(5), statistic="Maximum"
+            ),
+            threshold=0,
+            evaluation_periods=1,
+            comparison_operator=cloudwatch.ComparisonOperator.GREATER_THAN_THRESHOLD,
+            treat_missing_data=cloudwatch.TreatMissingData.NOT_BREACHING,
+        )
+        dlq_alarm.add_alarm_action(alarm_action)
 
     # ---------------------------------------------------------------------- #
     # Amplify App — subtask 1.8

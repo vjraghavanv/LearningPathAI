@@ -59,16 +59,8 @@ VALID_AI_RESPONSE = {
 
 
 def _make_bedrock_response(content: str) -> dict:
-    """Build a mock Bedrock invoke_model response."""
-    body_mock = MagicMock()
-    body_mock.read.return_value = json.dumps({
-        "output": {
-            "message": {
-                "content": [{"type": "text", "text": content}]
-            }
-        }
-    }).encode("utf-8")
-    return {"body": body_mock}
+    """Build a mock Bedrock Converse API response."""
+    return {"output": {"message": {"role": "assistant", "content": [{"text": content}]}}}
 
 
 def _make_client_error(code: str) -> ClientError:
@@ -163,7 +155,7 @@ class TestParseJsonResponse:
 class TestInvokeBedrock:
     def test_returns_parsed_metadata_on_success(self):
         bedrock_client = MagicMock()
-        bedrock_client.invoke_model.return_value = _make_bedrock_response(
+        bedrock_client.converse.return_value = _make_bedrock_response(
             json.dumps(VALID_AI_RESPONSE)
         )
         prompt = build_bedrock_prompt(SAMPLE_RESOURCE)
@@ -174,13 +166,13 @@ class TestInvokeBedrock:
 
     def test_returns_none_on_client_error(self):
         bedrock_client = MagicMock()
-        bedrock_client.invoke_model.side_effect = _make_client_error("ThrottlingException")
+        bedrock_client.converse.side_effect = _make_client_error("ThrottlingException")
         result = invoke_bedrock("test prompt", bedrock_client)
         assert result is None
 
     def test_returns_none_on_non_json_response(self):
         bedrock_client = MagicMock()
-        bedrock_client.invoke_model.return_value = _make_bedrock_response(
+        bedrock_client.converse.return_value = _make_bedrock_response(
             "I cannot analyze this resource."
         )
         result = invoke_bedrock("test prompt", bedrock_client)
@@ -188,26 +180,26 @@ class TestInvokeBedrock:
 
     def test_returns_none_on_unexpected_exception(self):
         bedrock_client = MagicMock()
-        bedrock_client.invoke_model.side_effect = RuntimeError("network error")
+        bedrock_client.converse.side_effect = RuntimeError("network error")
         result = invoke_bedrock("test prompt", bedrock_client)
         assert result is None
 
     def test_parses_markdown_fenced_response(self):
         bedrock_client = MagicMock()
         fenced = f"```json\n{json.dumps(VALID_AI_RESPONSE)}\n```"
-        bedrock_client.invoke_model.return_value = _make_bedrock_response(fenced)
+        bedrock_client.converse.return_value = _make_bedrock_response(fenced)
         result = invoke_bedrock("test prompt", bedrock_client)
         assert result is not None
         assert result["skills"] == ["AWS", "EC2"]
 
     def test_invokes_correct_model_id(self):
         bedrock_client = MagicMock()
-        bedrock_client.invoke_model.return_value = _make_bedrock_response(
+        bedrock_client.converse.return_value = _make_bedrock_response(
             json.dumps(VALID_AI_RESPONSE)
         )
         with patch("lambdas.ai_analyzer.handler.BEDROCK_MODEL_ID", "amazon.nova-lite-v1:0"):
             invoke_bedrock("test prompt", bedrock_client)
-        call_kwargs = bedrock_client.invoke_model.call_args[1]
+        call_kwargs = bedrock_client.converse.call_args[1]
         assert call_kwargs["modelId"] == "amazon.nova-lite-v1:0"
 
 
@@ -271,7 +263,7 @@ class TestHandler:
             db = _make_db(resource=SAMPLE_RESOURCE)
             MockDB.return_value = db
             bedrock_client = MagicMock()
-            bedrock_client.invoke_model.return_value = _make_bedrock_response(
+            bedrock_client.converse.return_value = _make_bedrock_response(
                 json.dumps(VALID_AI_RESPONSE)
             )
             mock_boto3.client.return_value = bedrock_client
@@ -289,7 +281,7 @@ class TestHandler:
             db = _make_db(resource=SAMPLE_RESOURCE)
             MockDB.return_value = db
             bedrock_client = MagicMock()
-            bedrock_client.invoke_model.side_effect = _make_client_error("ThrottlingException")
+            bedrock_client.converse.side_effect = _make_client_error("ThrottlingException")
             mock_boto3.client.return_value = bedrock_client
 
             event = {"resourceId": "RESOURCE#abc", "userId": "user-123"}
@@ -321,7 +313,7 @@ class TestHandler:
             db = _make_db(resource=SAMPLE_RESOURCE)
             MockDB.return_value = db
             bedrock_client = MagicMock()
-            bedrock_client.invoke_model.return_value = _make_bedrock_response(
+            bedrock_client.converse.return_value = _make_bedrock_response(
                 json.dumps(VALID_AI_RESPONSE)
             )
             mock_boto3.client.return_value = bedrock_client

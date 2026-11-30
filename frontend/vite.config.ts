@@ -7,5 +7,7 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: ['./src/__tests__/setup.ts'],
+    // e2e/*.spec.ts are Playwright tests (npx playwright test), not Vitest
+    include: ['src/**/*.test.{ts,tsx}'],
   },
 })

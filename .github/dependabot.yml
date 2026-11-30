@@ -1,0 +1,15 @@
+# Weekly dependency update PRs (Well-Architected SEC06-BP01, SEC11-BP06)
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+  - package-ecosystem: pip
+    directory: /infrastructure
+    schedule:
+      interval: weekly
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

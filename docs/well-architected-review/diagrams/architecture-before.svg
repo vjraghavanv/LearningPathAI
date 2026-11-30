@@ -1,0 +1,190 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" width="1600" height="1000" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif">
+<defs>
+<filter id="sh" x="-5%" y="-5%" width="110%" height="120%"><feDropShadow dx="0" dy="1.5" stdDeviation="1.5" flood-opacity=".12"/></filter>
+<marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#9aa7b6"/></marker>
+<marker id="an" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1a7f37"/></marker>
+<marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#c62828"/></marker>
+<marker id="aw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b26a00"/></marker>
+</defs>
+<rect id="background" width="1600" height="1000" fill="#f7f9fc"/>
+<text x="40" y="48" font-size="26" font-weight="700" fill="#16202c">LearningPath AI: architecture BEFORE (as reviewed, main @ 217629c)</text>
+<text x="40" y="74" font-size="14" fill="#5b6878">Derived from infrastructure/learningpath_ai/learningpath_ai_stack.py and the synthesized CloudFormation template</text>
+<rect x="300" y="100" width="1000" height="820" rx="14" fill="#eef2f7" stroke="#ff9900" stroke-width="1.2" stroke-dasharray="3 4"/><text x="314" y="122" font-size="13" font-weight="600" fill="#b26a00">AWS account  (us-east-1)</text>
+<g id="user">
+<rect x="40" y="130" width="220" height="70" rx="10" fill="#ffffff" stroke="#9aa7b6" stroke-width="1.4" filter="url(#sh)"/>
+<text x="150.0" y="157.0" text-anchor="middle" dominant-baseline="middle" font-size="16" font-weight="600" fill="#16202c">Learner (browser)</text>
+<text x="150.0" y="177.0" text-anchor="middle" font-size="12.5" fill="#5b6878">React + Vite SPA</text>
+</g>
+<g id="repo">
+<rect x="40" y="240" width="220" height="92" rx="10" fill="#fff4e0" stroke="#b26a00" stroke-width="2.4" filter="url(#sh)"/>
+<text x="150.0" y="278.0" text-anchor="middle" dominant-baseline="middle" font-size="16" font-weight="600" fill="#16202c">GitHub repository</text>
+<text x="150.0" y="298.0" text-anchor="middle" font-size="12.5" fill="#5b6878">6,344 tracked files</text>
+<text x="150.0" y="314.0" text-anchor="middle" font-size="12.5" fill="#5b6878">.env + dev token committed</text>
+</g>
+<g id="pages">
+<rect x="40" y="372" width="220" height="92" rx="10" fill="#fff4e0" stroke="#b26a00" stroke-width="2.4" filter="url(#sh)"/>
+<text x="150.0" y="410.0" text-anchor="middle" dominant-baseline="middle" font-size="16" font-weight="600" fill="#16202c">GitHub Pages</text>
+<text x="150.0" y="430.0" text-anchor="middle" font-size="12.5" fill="#5b6878">publishes WHOLE repo</text>
+<text x="150.0" y="446.0" text-anchor="middle" font-size="12.5" fill="#5b6878">on every push</text>
+</g>
+<g id="ci">
+<rect x="40" y="504" width="220" height="104" rx="10" fill="#fff4e0" stroke="#b26a00" stroke-width="2.4" filter="url(#sh)"/>
+<text x="150.0" y="548.0" text-anchor="middle" dominant-baseline="middle" font-size="16" font-weight="600" fill="#16202c">CI quality gate</text>
+<text x="150.0" y="568.0" text-anchor="middle" font-size="12.5" fill="#5b6878">none: tests never run,</text>
+<text x="150.0" y="584.0" text-anchor="middle" font-size="12.5" fill="#5b6878">manual cdk deploy</text>
+</g>
+<line x1="150" y1="332" x2="150" y2="372" stroke="#b26a00" stroke-width="2" marker-end="url(#aw)"/>
+<rect x="111.6" y="341.0" width="76.8" height="20" rx="5" fill="#f7f9fc" opacity=".92"/>
+<text x="150.0" y="356.0" text-anchor="middle" font-size="12" fill="#b26a00">path: &#x27;.&#x27;</text>
+<g id="amplify">
+<rect x="330" y="130" width="230" height="70" rx="10" fill="#ffffff" stroke="#9aa7b6" stroke-width="1.4" filter="url(#sh)"/>
+<text x="445.0" y="157.0" text-anchor="middle" dominant-baseline="middle" font-size="16" font-weight="600" fill="#16202c">AWS Amplify</text>
+<text x="445.0" y="177.0" text-anchor="middle" font-size="12.5" fill="#5b6878">React hosting (main branch)</text>
+</g>
+<line x1="260" y1="165" x2="330" y2="165" stroke="#9aa7b6" stroke-width="1.6" marker-end="url(#a)"/>
+<g id="waf">
+<rect x="330" y="240" width="230" height="120" rx="10" fill="#fff4e0" stroke="#b26a00" stroke-width="2.4" filter="url(#sh)"/>
+<text x="445.0" y="292.0" text-anchor="middle" dominant-baseline="middle" font-size="16" font-weight="600" fill="#16202c">AWS WAF web ACL</text>
+<text x="445.0" y="312.0" text-anchor="middle" font-size="12.5" fill="#5b6878">1 rule: CommonRuleSet</text>
+<text x="445.0" y="328.0" text-anchor="middle" font-size="12.5" fill="#5b6878">no rate limit, no logs</text>
+</g>
+<g id="apigw">
+<rect x="600" y="240" width="250" height="120" rx="10" fill="#fff4e0" stroke="#b26a00" stroke-width="2.4" filter="url(#sh)"/>
+<text x="725.0" y="292.0" text-anchor="middle" dominant-baseline="middle" font-size="16" font-weight="600" fill="#16202c">API Gateway (REST, prod)</text>
+<text x="725.0" y="312.0" text-anchor="middle" font-size="12.5" fill="#5b6878">CORS: * (any origin)</text>
+<text x="725.0" y="328.0" text-anchor="middle" font-size="12.5" fill="#5b6878">no access logs, no tracing</text>
+</g>
+<g id="authz">
+<rect x="600" y="130" width="250" height="70" rx="10" fill="#fff4e0" stroke="#b26a00" stroke-width="2.4" filter="url(#sh)"/>
+<text x="725.0" y="157.0" text-anchor="middle" dominant-baseline="middle" font-size="16" font-weight="600" fill="#16202c">Lambda TOKEN authorizer</text>
+<text x="725.0" y="177.0" text-anchor="middle" font-size="12.5" fill="#5b6878">accepts any Bearer token</text>
+<text x="725.0" y="193.0" text-anchor="middle" font-size="12.5" fill="#5b6878">(F01: next phase, Cognito)</text>
+</g>
+<line x1="260" y1="180" x2="330" y2="290" stroke="#9aa7b6" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="238.6" y="224.0" width="112.8" height="20" rx="5" fill="#f7f9fc" opacity=".92"/>
+<text x="295.0" y="239.0" text-anchor="middle" font-size="12" fill="#5b6878">HTTPS + Bearer</text>
+<line x1="560" y1="300" x2="600" y2="300" stroke="#9aa7b6" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="725" y1="240" x2="725" y2="200" stroke="#9aa7b6" stroke-width="1.6" marker-end="url(#a)"/>
+<g id="lambdas">
+<rect x="330" y="410" width="520" height="150" rx="10" fill="#fff4e0" stroke="#b26a00" stroke-width="2.4" filter="url(#sh)"/>
+<text x="590.0" y="477.0" text-anchor="middle" dominant-baseline="middle" font-size="16" font-weight="600" fill="#16202c">Lambda functions: 15 defined</text>
+<text x="590.0" y="497.0" text-anchor="middle" font-size="12.5" fill="#5b6878">7 inline placeholders + 7 real with the SAME names</text>
+<text x="590.0" y="513.0" text-anchor="middle" font-size="12.5" fill="#5b6878">(CloudFormation E3019 x14) + authorizer</text>
+<text x="590.0" y="529.0" text-anchor="middle" font-size="12.5" fill="#5b6878">bundler crashed on synth: real code never packaged</text>
+</g>
+<line x1="725" y1="360" x2="725" y2="410" stroke="#9aa7b6" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="657.8" y="374.0" width="134.4" height="20" rx="5" fill="#f7f9fc" opacity=".92"/>
+<text x="725.0" y="389.0" text-anchor="middle" font-size="12" fill="#5b6878">proxy integration</text>
+<g id="async">
+<rect x="330" y="610" width="250" height="92" rx="10" fill="#fff4e0" stroke="#b26a00" stroke-width="2.4" filter="url(#sh)"/>
+<text x="455.0" y="648.0" text-anchor="middle" dominant-baseline="middle" font-size="16" font-weight="600" fill="#16202c">Async invokes</text>
+<text x="455.0" y="668.0" text-anchor="middle" font-size="12.5" fill="#5b6878">analyzer + planner invoked async</text>
+<text x="455.0" y="684.0" text-anchor="middle" font-size="12.5" fill="#5b6878">no failure destination</text>
+</g>
+<g id="dlq">
+<rect x="330" y="750" width="250" height="92" rx="10" fill="#fdecec" stroke="#c62828" stroke-width="2.4" stroke-dasharray="7 5" filter="url(#sh)"/>
+<text x="455.0" y="788.0" text-anchor="middle" dominant-baseline="middle" font-size="16" font-weight="600" fill="#16202c">SQS failure queue</text>
+<text x="455.0" y="808.0" text-anchor="middle" font-size="12.5" fill="#5b6878">not defined</text>
+<line x1="338" y1="758" x2="572" y2="834" stroke="#c62828" stroke-width="1.2" opacity=".35"/>
+</g>
+<text x="455" y="860" text-anchor="middle" font-size="12" fill="#c62828">did not exist: failed events dropped</text>
+<line x1="455" y1="560" x2="455" y2="610" stroke="#9aa7b6" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="455" y1="702" x2="455" y2="750" stroke="#c62828" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#ag)"/>
+<rect x="434.6" y="715.0" width="40.8" height="20" rx="5" fill="#f7f9fc" opacity=".92"/>
+<text x="455.0" y="730.0" text-anchor="middle" font-size="12" fill="#c62828">lost</text>
+<g id="events">
+<rect x="620" y="610" width="230" height="92" rx="10" fill="#ffffff" stroke="#9aa7b6" stroke-width="1.4" filter="url(#sh)"/>
+<text x="735.0" y="648.0" text-anchor="middle" dominant-baseline="middle" font-size="16" font-weight="600" fill="#16202c">EventBridge</text>
+<text x="735.0" y="668.0" text-anchor="middle" font-size="12.5" fill="#5b6878">midnight UTC → progress-tracker</text>
+</g>
+<line x1="735" y1="610" x2="735" y2="560" stroke="#9aa7b6" stroke-width="1.6" marker-end="url(#a)"/>
+<g id="ddb">
+<rect x="900" y="410" width="230" height="90" rx="10" fill="#fff4e0" stroke="#b26a00" stroke-width="2.4" filter="url(#sh)"/>
+<text x="1015.0" y="447.0" text-anchor="middle" dominant-baseline="middle" font-size="16" font-weight="600" fill="#16202c">Amazon DynamoDB</text>
+<text x="1015.0" y="467.0" text-anchor="middle" font-size="12.5" fill="#5b6878">single table, PITR</text>
+<text x="1015.0" y="483.0" text-anchor="middle" font-size="12.5" fill="#5b6878">queries read page 1 only</text>
+</g>
+<g id="bedrock">
+<rect x="900" y="540" width="230" height="92" rx="10" fill="#fff4e0" stroke="#b26a00" stroke-width="2.4" filter="url(#sh)"/>
+<text x="1015.0" y="578.0" text-anchor="middle" dominant-baseline="middle" font-size="16" font-weight="600" fill="#16202c">Amazon Bedrock</text>
+<text x="1015.0" y="598.0" text-anchor="middle" font-size="12.5" fill="#5b6878">Nova Lite (Converse)</text>
+<text x="1015.0" y="614.0" text-anchor="middle" font-size="12.5" fill="#5b6878">no client timeouts</text>
+</g>
+<line x1="850" y1="455" x2="900" y2="455" stroke="#9aa7b6" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="833.0" y="444.0" width="84.0" height="20" rx="5" fill="#f7f9fc" opacity=".92"/>
+<text x="875.0" y="459.0" text-anchor="middle" font-size="12" fill="#5b6878">read/write</text>
+<line x1="850" y1="530" x2="900" y2="580" stroke="#9aa7b6" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="840.2" y="544.0" width="69.6" height="20" rx="5" fill="#f7f9fc" opacity=".92"/>
+<text x="875.0" y="559.0" text-anchor="middle" font-size="12" fill="#5b6878">Converse</text>
+<g id="xray">
+<rect x="1160" y="130" width="140" height="70" rx="10" fill="#fdecec" stroke="#c62828" stroke-width="2.4" stroke-dasharray="7 5" filter="url(#sh)"/>
+<text x="1230.0" y="157.0" text-anchor="middle" dominant-baseline="middle" font-size="16" font-weight="600" fill="#16202c">AWS X-Ray</text>
+<text x="1230.0" y="177.0" text-anchor="middle" font-size="12.5" fill="#5b6878">service map</text>
+<line x1="1168" y1="138" x2="1292" y2="192" stroke="#c62828" stroke-width="1.2" opacity=".35"/>
+</g>
+<g id="logs">
+<rect x="1160" y="240" width="140" height="92" rx="10" fill="#ffffff" stroke="#9aa7b6" stroke-width="1.4" filter="url(#sh)"/>
+<text x="1230.0" y="278.0" text-anchor="middle" dominant-baseline="middle" font-size="16" font-weight="600" fill="#16202c">CloudWatch</text>
+<text x="1230.0" y="298.0" text-anchor="middle" font-size="12.5" fill="#5b6878">Logs: Lambda only</text>
+</g>
+<g id="alarms">
+<rect x="900" y="670" width="230" height="120" rx="10" fill="#fff4e0" stroke="#b26a00" stroke-width="2.4" filter="url(#sh)"/>
+<text x="1015.0" y="722.0" text-anchor="middle" dominant-baseline="middle" font-size="16" font-weight="600" fill="#16202c">CloudWatch alarms</text>
+<text x="1015.0" y="742.0" text-anchor="middle" font-size="12.5" fill="#5b6878">7 × Lambda error rate</text>
+<text x="1015.0" y="758.0" text-anchor="middle" font-size="12.5" fill="#5b6878">1 of 1 datapoint</text>
+</g>
+<g id="sns">
+<rect x="1160" y="670" width="140" height="120" rx="10" fill="#fff4e0" stroke="#b26a00" stroke-width="2.4" filter="url(#sh)"/>
+<text x="1230.0" y="722.0" text-anchor="middle" dominant-baseline="middle" font-size="16" font-weight="600" fill="#16202c">SNS topic</text>
+<text x="1230.0" y="742.0" text-anchor="middle" font-size="12.5" fill="#5b6878">0 subscribers:</text>
+<text x="1230.0" y="758.0" text-anchor="middle" font-size="12.5" fill="#5b6878">alerts reach</text>
+<text x="1230.0" y="774.0" text-anchor="middle" font-size="12.5" fill="#5b6878">no one</text>
+</g>
+<line x1="1130" y1="730" x2="1160" y2="730" stroke="#9aa7b6" stroke-width="1.6" marker-end="url(#a)"/>
+<g id="email">
+<rect x="1160" y="830" width="140" height="60" rx="10" fill="#fdecec" stroke="#c62828" stroke-width="2.4" stroke-dasharray="7 5" filter="url(#sh)"/>
+<text x="1230.0" y="860.0" text-anchor="middle" dominant-baseline="middle" font-size="16" font-weight="600" fill="#16202c">On-call email</text>
+<line x1="1168" y1="838" x2="1292" y2="882" stroke="#c62828" stroke-width="1.2" opacity=".35"/>
+</g>
+<line x1="1230" y1="790" x2="1230" y2="830" stroke="#c62828" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#ag)"/>
+<line x1="850" y1="280" x2="1160" y2="280" stroke="#9aa7b6" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="941.4" y="269.0" width="127.2" height="20" rx="5" fill="#f7f9fc" opacity=".92"/>
+<text x="1005.0" y="284.0" text-anchor="middle" font-size="12" fill="#5b6878">Lambda logs only</text>
+<line x1="850" y1="165" x2="1160" y2="165" stroke="#c62828" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#ag)"/>
+<rect x="966.6" y="154.0" width="76.8" height="20" rx="5" fill="#f7f9fc" opacity=".92"/>
+<text x="1005.0" y="169.0" text-anchor="middle" font-size="12" fill="#c62828">no traces</text>
+<rect x="1320" y="100" width="250" height="476" rx="12" fill="#ffffff" stroke="#9aa7b6"/>
+<text x="1340" y="130" font-size="15" font-weight="700" fill="#16202c">Measured before</text>
+<text x="1340" y="160" font-size="12.5" fill="#5b6878">Lambda functions</text>
+<text x="1340" y="182" font-size="17" font-weight="700" fill="#b26a00">15</text>
+<text x="1340" y="212" font-size="12.5" fill="#5b6878">Duplicate names (E3019)</text>
+<text x="1340" y="234" font-size="17" font-weight="700" fill="#b26a00">14 warnings</text>
+<text x="1340" y="264" font-size="12.5" fill="#5b6878">Functions traced</text>
+<text x="1340" y="286" font-size="17" font-weight="700" fill="#b26a00">0 / 15</text>
+<text x="1340" y="316" font-size="12.5" fill="#5b6878">WAF rules / logging</text>
+<text x="1340" y="338" font-size="17" font-weight="700" fill="#b26a00">1 / off</text>
+<text x="1340" y="368" font-size="12.5" fill="#5b6878">Alarms / SNS subscribers</text>
+<text x="1340" y="390" font-size="17" font-weight="700" fill="#b26a00">7 / 0</text>
+<text x="1340" y="420" font-size="12.5" fill="#5b6878">Async failure destinations</text>
+<text x="1340" y="442" font-size="17" font-weight="700" fill="#b26a00">0</text>
+<text x="1340" y="472" font-size="12.5" fill="#5b6878">Tracked files in git</text>
+<text x="1340" y="494" font-size="17" font-weight="700" fill="#b26a00">6,344</text>
+<text x="1340" y="524" font-size="12.5" fill="#5b6878">Tests, all suites</text>
+<text x="1340" y="546" font-size="17" font-weight="700" fill="#b26a00">511 pass · 7 fail</text>
+<g id="">
+<rect x="40" y="945" width="26" height="22" rx="10" fill="#ffffff" stroke="#9aa7b6" stroke-width="1.4" filter="url(#sh)"/>
+<text x="53.0" y="956.0" text-anchor="middle" dominant-baseline="middle" font-size="16" font-weight="600" fill="#16202c"></text>
+</g>
+<text x="74" y="961" font-size="13" fill="#16202c">Unchanged</text>
+<g id="">
+<rect x="163" y="945" width="26" height="22" rx="10" fill="#fff4e0" stroke="#b26a00" stroke-width="2.4" filter="url(#sh)"/>
+<text x="176.0" y="956.0" text-anchor="middle" dominant-baseline="middle" font-size="16" font-weight="600" fill="#16202c"></text>
+</g>
+<text x="197" y="961" font-size="13" fill="#16202c">Risk found by the review</text>
+<g id="">
+<rect x="391" y="945" width="26" height="22" rx="10" fill="#fdecec" stroke="#c62828" stroke-width="2.4" stroke-dasharray="7 5" filter="url(#sh)"/>
+<text x="404.0" y="956.0" text-anchor="middle" dominant-baseline="middle" font-size="16" font-weight="600" fill="#16202c"></text>
+<line x1="399" y1="953" x2="409" y2="959" stroke="#c62828" stroke-width="1.2" opacity=".35"/>
+</g>
+<text x="425" y="961" font-size="13" fill="#16202c">Missing in this version</text>
+</svg>

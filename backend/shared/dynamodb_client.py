@@ -263,12 +263,35 @@ class DynamoDBClient:
                       Required: ``KeyConditionExpression``.
 
         Returns:
-            The boto3 response dict (contains ``Items`` list).
+            The boto3 response dict (contains ``Items`` list). When the
+            caller does not page explicitly (no ``Limit`` or
+            ``ExclusiveStartKey``), every page is read by following
+            ``LastEvaluatedKey`` and the items are merged, so results are
+            never silently truncated at DynamoDB's 1 MB page size
+            (Well-Architected REL01-BP03).
 
         Raises:
             DynamoDBThrottlingError: After MAX_RETRIES throttling failures.
             ClientError: For any other DynamoDB error.
         """
-        return self._execute_with_retry(
+        response = self._execute_with_retry(
             "query", self._table.query, **kwargs
         )
+        if "Limit" in kwargs or "ExclusiveStartKey" in kwargs:
+            return response
+
+        items = list(response.get("Items", []))
+        while isinstance(response, dict) and response.get("LastEvaluatedKey"):
+            response = self._execute_with_retry(
+                "query",
+                self._table.query,
+                ExclusiveStartKey=response["LastEvaluatedKey"],
+                **kwargs,
+            )
+            items.extend(response.get("Items", []))
+
+        merged = dict(response) if isinstance(response, dict) else {}
+        merged.pop("LastEvaluatedKey", None)
+        merged["Items"] = items
+        merged["Count"] = len(items)
+        return merged
