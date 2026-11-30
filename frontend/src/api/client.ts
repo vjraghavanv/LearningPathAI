@@ -6,6 +6,8 @@
  * - Provides typed request helpers used by feature modules
  */
 
+import { getIdToken, isAuthConfigured, signIn } from "../auth/cognito";
+
 const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "";
 
 // ---------------------------------------------------------------------------
@@ -48,16 +50,12 @@ export class ApiError extends Error {
 }
 
 // ---------------------------------------------------------------------------
-// Token retrieval — swap this out for your auth provider (Cognito, etc.)
+// Token retrieval — Amazon Cognito ID token (see src/auth/cognito.ts).
+// The former VITE_DEV_TOKEN / localStorage fallbacks were removed (F01).
 // ---------------------------------------------------------------------------
 
 function getToken(): string | null {
-  return (
-    sessionStorage.getItem("lp-ai-token") ??
-    localStorage.getItem("lp-ai-token") ??
-    import.meta.env.VITE_DEV_TOKEN ??
-    null
-  );
+  return getIdToken();
 }
 
 // ---------------------------------------------------------------------------
@@ -95,6 +93,11 @@ async function request<T>(
       field = json.field;
     } catch {
       // non-JSON error body — use status text
+    }
+
+    // Expired or missing session: send the user back to sign-in
+    if (response.status === 401 && isAuthConfigured() && import.meta.env.VITE_MOCK_API !== "true") {
+      void signIn();
     }
 
     throw new ApiError(response.status, message, field);

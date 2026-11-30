@@ -34,11 +34,13 @@ def _resources(template: Template, cfn_type: str) -> dict:
     return template.find_resources(cfn_type)
 
 
-# F06 — no duplicate Lambda definitions (REL08-BP05)
-def test_eight_uniquely_named_functions(template):
+# F06 — no duplicate Lambda definitions (REL08-BP05); the stub authorizer
+# function is gone too (F01), leaving the 7 domain handlers
+def test_seven_uniquely_named_functions(template):
     fns = _resources(template, "AWS::Lambda::Function")
     names = collections.Counter(f["Properties"]["FunctionName"] for f in fns.values())
-    assert len(fns) == 8
+    assert len(fns) == 7
+    assert "learningpath-ai-auth-authorizer" not in names
     assert all(c == 1 for c in names.values()), names
 
 
@@ -82,3 +84,25 @@ def test_edge_protection_and_logging(template):
         env = fn["Properties"].get("Environment", {}).get("Variables", {})
         if "DYNAMODB_TABLE_NAME" in env:
             assert env.get("ALLOWED_ORIGIN") not in (None, "*")
+
+
+# F01 — every method uses the Cognito authorizer; no CUSTOM/NONE auth left
+def test_all_methods_use_cognito(template):
+    template.has_resource_properties("AWS::ApiGateway::Authorizer", {"Type": "COGNITO_USER_POOLS"})
+    for m in _resources(template, "AWS::ApiGateway::Method").values():
+        p = m["Properties"]
+        if p["HttpMethod"] == "OPTIONS":
+            continue  # CORS preflight is unauthenticated by design
+        assert p["AuthorizationType"] == "COGNITO_USER_POOLS", p
+    client = next(iter(_resources(template, "AWS::Cognito::UserPoolClient").values()))["Properties"]
+    assert client["GenerateSecret"] is False
+    assert client["AllowedOAuthFlows"] == ["code"]
+
+
+# Bedrock access is Amazon Nova Lite only
+def test_bedrock_limited_to_nova_lite(template):
+    for pol in _resources(template, "AWS::IAM::Policy").values():
+        for st in pol["Properties"]["PolicyDocument"]["Statement"]:
+            actions = st["Action"] if isinstance(st["Action"], list) else [st["Action"]]
+            if any(a.startswith("bedrock:") for a in actions):
+                assert st["Resource"] == "arn:aws:bedrock:us-east-1::foundation-model/amazon.nova-lite-v1:0"

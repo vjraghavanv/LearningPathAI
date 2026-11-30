@@ -29,7 +29,24 @@
 .layout__desktop-actions {
   display: flex;
   justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
   padding: 12px 24px 0;
+}
+
+.layout__signout {
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.layout__signout:hover,
+.layout__signout:focus-visible {
+  background: var(--color-surface-raised);
 }
 
 /* Top bar — hidden on desktop, shown on mobile/tablet */

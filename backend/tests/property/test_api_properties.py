@@ -24,7 +24,7 @@ from hypothesis import strategies as st
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 
-from lambdas.auth_authorizer.handler import handler as auth_handler, _validate_token
+from shared.auth import get_user_id
 from shared.error_handler import api_response, lambda_error_handler
 from shared.logger import LambdaLogger, _sanitize_message
 
@@ -153,92 +153,24 @@ def _capture_log_output(func, *args, **kwargs) -> tuple[Any, list[str]]:
 # ===========================================================================
 
 
-@given(token=_invalid_auth_strategy)
+# Token validation moved to API Gateway's Amazon Cognito authorizer, which
+# verifies the JWT signature, issuer, audience and expiry before any Lambda
+# runs (finding F01). The former stub authorizer accepted any Bearer token;
+# its tests asserted that behaviour and were removed with it. What remains
+# testable in code is that handlers trust only the verified Cognito claims.
+
+
+@given(sub=st.uuids().map(str))
 @settings(max_examples=100)
-def test_property24_missing_or_invalid_token_denied(token):
-    """
-    # Feature: learningpath-ai, Property 24: All endpoints require valid authorization
-
-    For any request with a missing or invalid Authorization header,
-    the Lambda authorizer must return a Deny policy (which causes API GW
-    to return HTTP 401).
-
-    Validates: Requirements 9.2
-    """
-    principal, effect = _validate_token(token or "")
-    assert effect == "Deny", (
-        f"Expected Deny for invalid/missing token '{token}', got '{effect}'"
-    )
+def test_property24_user_id_comes_from_verified_cognito_claims(sub):
+    """The user id is the Cognito `sub` claim placed by the authorizer."""
+    event = {"requestContext": {"authorizer": {"claims": {"sub": sub, "email": "a@example.com"}}}}
+    assert get_user_id(event) == sub
 
 
-@given(token=_valid_token_strategy)
-@settings(max_examples=100)
-def test_property24_valid_bearer_token_allowed(token):
-    """
-    # Feature: learningpath-ai, Property 24: All endpoints require valid authorization
-
-    For any request with a valid Bearer token, the authorizer must Allow.
-
-    Validates: Requirements 9.2
-    """
-    principal, effect = _validate_token(token)
-    assert effect == "Allow", (
-        f"Expected Allow for valid token '{token[:50]}...', got '{effect}'"
-    )
-
-
-@given(
-    token=_invalid_auth_strategy,
-    method_arn=st.just("arn:aws:execute-api:us-east-1:123456789:api123/prod/GET/resources"),
-)
-@settings(max_examples=100)
-def test_property24_authorizer_returns_deny_policy_for_invalid_token(token, method_arn):
-    """
-    # Feature: learningpath-ai, Property 24: All endpoints require valid authorization
-
-    The full authorizer handler must return a policy with Effect=Deny for
-    missing or malformed Authorization values.
-
-    Validates: Requirements 9.2
-    """
-    event = _make_authorizer_event(token, method_arn)
-    result = auth_handler(event, None)
-
-    assert "policyDocument" in result, "Authorizer must return a policyDocument"
-    statements = result["policyDocument"]["Statement"]
-    assert len(statements) > 0, "policyDocument must have at least one Statement"
-
-    effect = statements[0]["Effect"]
-    assert effect == "Deny", (
-        f"Expected Effect=Deny for invalid token, got '{effect}'"
-    )
-
-
-@given(
-    token=_valid_token_strategy,
-    method_arn=st.just("arn:aws:execute-api:us-east-1:123456789:api123/prod/GET/resources"),
-)
-@settings(max_examples=100)
-def test_property24_authorizer_returns_allow_policy_for_valid_token(token, method_arn):
-    """
-    # Feature: learningpath-ai, Property 24: All endpoints require valid authorization
-
-    The full authorizer handler must return a policy with Effect=Allow for
-    a well-formed Bearer token.
-
-    Validates: Requirements 9.2
-    """
-    event = _make_authorizer_event(token, method_arn)
-    result = auth_handler(event, None)
-
-    assert "policyDocument" in result
-    statements = result["policyDocument"]["Statement"]
-    assert len(statements) > 0
-
-    effect = statements[0]["Effect"]
-    assert effect == "Allow", (
-        f"Expected Effect=Allow for valid token, got '{effect}'"
-    )
+def test_property24_no_user_id_without_authorizer_context():
+    assert get_user_id({"headers": {"Authorization": "Bearer anything"}}) is None
+    assert get_user_id({"requestContext": {}}) is None
 
 
 @given(
