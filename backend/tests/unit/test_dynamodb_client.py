@@ -181,6 +181,36 @@ class TestDynamoDBClientSuccess:
         assert result == expected
         mock_table.query.assert_called_once_with(KeyConditionExpression="userId = :uid")
 
+    def test_query_follows_last_evaluated_key(self):
+        """All pages are returned, not just the first (REL01-BP03)."""
+        mock_table = MagicMock()
+        page1 = {"Items": [{"resourceId": "RESOURCE#1"}], "Count": 1,
+                 "LastEvaluatedKey": {"userId": "u1", "resourceId": "RESOURCE#1"}}
+        page2 = {"Items": [{"resourceId": "RESOURCE#2"}], "Count": 1}
+        mock_table.query.side_effect = [page1, page2]
+
+        client = _make_db_client(mock_table)
+        result = client.query(KeyConditionExpression="userId = :uid")
+
+        assert [i["resourceId"] for i in result["Items"]] == ["RESOURCE#1", "RESOURCE#2"]
+        assert result["Count"] == 2
+        assert "LastEvaluatedKey" not in result
+        assert mock_table.query.call_count == 2
+        second = mock_table.query.call_args_list[1].kwargs
+        assert second["ExclusiveStartKey"] == {"userId": "u1", "resourceId": "RESOURCE#1"}
+
+    def test_query_with_explicit_limit_is_not_auto_paginated(self):
+        mock_table = MagicMock()
+        page1 = {"Items": [{"resourceId": "RESOURCE#1"}], "Count": 1,
+                 "LastEvaluatedKey": {"userId": "u1", "resourceId": "RESOURCE#1"}}
+        mock_table.query.return_value = page1
+
+        client = _make_db_client(mock_table)
+        result = client.query(KeyConditionExpression="userId = :uid", Limit=1)
+
+        assert result == page1
+        mock_table.query.assert_called_once()
+
 
 # ---------------------------------------------------------------------------
 # DynamoDBClient — throttling → retry → success

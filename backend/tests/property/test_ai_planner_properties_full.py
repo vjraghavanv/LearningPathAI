@@ -295,7 +295,7 @@ def test_property21_bedrock_failure_does_not_call_put_item(existing_plan, profil
 
 def _make_failing_bedrock():
     client = MagicMock()
-    client.invoke_model.side_effect = Exception("Bedrock unavailable")
+    client.converse.side_effect = Exception("Bedrock unavailable")
     return client
 
 
@@ -330,7 +330,7 @@ def test_property21_503_returned_on_bedrock_failure(profile, user_id):
         db.put_item.return_value = {}
         MockDB.return_value = db
         bedrock_client = MagicMock()
-        bedrock_client.invoke_model.side_effect = Exception("Bedrock down")
+        bedrock_client.converse.side_effect = Exception("Bedrock down")
         mock_boto3.client.return_value = bedrock_client
 
         result = handler(event, None)

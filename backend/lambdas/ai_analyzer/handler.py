@@ -38,6 +38,7 @@ from typing import Any
 import boto3
 from botocore.exceptions import ClientError
 
+from shared.bedrock_client import ASYNC_MAX_ATTEMPTS, ASYNC_READ_TIMEOUT_S, bedrock_config
 from shared.correlation import correlation_context, get_correlation_id
 from shared.dynamodb_client import DynamoDBClient
 from shared.logger import InvocationTimer, LambdaLogger
@@ -285,12 +286,11 @@ def handler(event: dict[str, Any], context: Any) -> None:
 
     with correlation_context({"requestContext": {"requestId": correlation_id}}):
         db = DynamoDBClient(table_name=TABLE_NAME)
+        # Explicit timeouts + bounded retries (REL05-BP05 / REL05-BP03)
         bedrock_client = boto3.client(
             "bedrock-runtime",
-            config=boto3.session.Session().client(
-                "bedrock-runtime"
-            ).__class__  # placeholder; real config set below
-        ) if False else boto3.client("bedrock-runtime")
+            config=bedrock_config(ASYNC_READ_TIMEOUT_S, ASYNC_MAX_ATTEMPTS),
+        )
 
         # Fetch resource (task 4.1)
         if not resource_id or not user_id:

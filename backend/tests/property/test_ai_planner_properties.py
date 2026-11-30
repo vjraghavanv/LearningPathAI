@@ -623,7 +623,7 @@ def test_property21_invoke_bedrock_returns_none_on_exception(raw_plan, profile, 
     Validates: Requirements 7.5
     """
     failing_client = MagicMock()
-    failing_client.invoke_model.side_effect = Exception("Bedrock unavailable")
+    failing_client.converse.side_effect = Exception("Bedrock unavailable")
     result = invoke_bedrock_planner("test prompt", bedrock_client=failing_client)
     assert result is None, (
         "invoke_bedrock_planner must return None on Bedrock exception"
@@ -661,7 +661,7 @@ def test_property21_handler_returns_503_on_bedrock_failure(profile, user_id):
         MockDB.return_value = db
 
         bedrock_client = MagicMock()
-        bedrock_client.invoke_model.side_effect = Exception("Bedrock down")
+        bedrock_client.converse.side_effect = Exception("Bedrock down")
         mock_boto3.client.return_value = bedrock_client
 
         result = handler(event, None)
@@ -702,7 +702,7 @@ def test_property21_503_body_contains_error_key(profile, user_id):
         db.query.return_value = {"Items": []}
         MockDB.return_value = db
         bedrock_client = MagicMock()
-        bedrock_client.invoke_model.side_effect = Exception("Bedrock down")
+        bedrock_client.converse.side_effect = Exception("Bedrock down")
         mock_boto3.client.return_value = bedrock_client
 
         result = handler(event, None)

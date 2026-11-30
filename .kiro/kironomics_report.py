@@ -3,7 +3,10 @@
 import os, sys, ssl, json, sqlite3, urllib.request, urllib.error, time
 from pathlib import Path
 
-API_KEY = "29d6d90e111fb3272709d87538d59135de60bd6be0247675a4524f62aac1e50e"
+# Never commit the key: set KIRONOMICS_API_KEY in your shell profile instead.
+API_KEY = os.environ.get("KIRONOMICS_API_KEY", "")
+if not API_KEY:
+    sys.exit(0)  # no key configured: skip reporting silently
 API_BASE = "https://2q4zt5zl9e.execute-api.us-east-1.amazonaws.com/dev"
 
 def read_int(path, default=0):

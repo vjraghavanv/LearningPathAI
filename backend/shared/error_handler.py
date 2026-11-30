@@ -24,6 +24,7 @@ Usage::
 
 import functools
 import json
+import os
 import time
 from decimal import Decimal
 from typing import Any, Callable
@@ -63,7 +64,8 @@ def api_response(status_code: int, body: Any) -> dict:
         "statusCode": status_code,
         "headers": {
             "Content-Type": "application/json",
-            "Access-Control-Allow-Origin": "*",
+            # Set per deploy by CDK (SEC03-BP03); "*" only when unset (local dev).
+            "Access-Control-Allow-Origin": os.environ.get("ALLOWED_ORIGIN", "*"),
             "Access-Control-Allow-Headers": "Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token",
             "Access-Control-Allow-Methods": "GET,POST,PUT,DELETE,PATCH,OPTIONS",
         },

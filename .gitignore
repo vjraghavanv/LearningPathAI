@@ -1,0 +1,26 @@
+# Secrets and local environment (Well-Architected SEC02-BP03)
+.env
+.env.*
+!.env.example
+
+# Dependencies and build output
+node_modules/
+frontend/dist/
+frontend/test-results/
+frontend/playwright-report/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.hypothesis/
+
+# CDK: keep only the committed test template
+infrastructure/cdk.out/*
+!infrastructure/cdk.out/LearningPathAiStack.template.json
+
+# Tool and OS noise
+.playwright-mcp/
+.DS_Store
+.kiro/__pycache__/

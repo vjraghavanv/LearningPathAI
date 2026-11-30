@@ -1,0 +1,79 @@
+# Quality gate for every pull request and push to main.
+# Well-Architected: OPS03-BP02 (test and validate all changes),
+# SEC11-BP03 (automate security testing), SEC06-BP01 (vulnerability management).
+# Deployment is intentionally not automated here; see recommendations F03.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install test dependencies
+        run: pip install pytest hypothesis boto3 pip-audit
+      - name: Unit and property tests
+        working-directory: backend
+        run: python -m pytest tests -q
+      - name: Dependency audit (CDK dependencies)
+        run: pip-audit -r infrastructure/requirements.txt
+
+  infrastructure:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install CDK libraries
+        run: pip install -r infrastructure/requirements.txt pytest
+      - name: Synthesize stack (real bundling, fails on any error)
+        working-directory: infrastructure
+        run: python app.py
+        env:
+          CDK_OUTDIR: ${{ runner.temp }}/cdk.out
+      - name: Infrastructure assertions
+        working-directory: infrastructure
+        run: python -m pytest tests -q
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npx vite build
+      - name: Dependency audit (production deps; high and critical block)
+        run: npm audit --omit=dev --audit-level=high
+
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Secret scan
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
