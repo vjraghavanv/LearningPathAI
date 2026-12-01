@@ -24,6 +24,15 @@ Infrastructure is managed with AWS CDK (Python). Frontend is hosted on AWS Ampli
 
 ---
 
+## AWS Well-Architected review
+
+This project was reviewed against the AWS Well-Architected Framework with the official `aws-well-architected-review` skill from the AWS Agent Toolkit for AWS, then fixed and validated on AWS.
+
+- [Baseline review](docs/well-architected-review/baseline-review.md), [recommendations](docs/well-architected-review/recommendations.md) and [before / after with live evidence](docs/well-architected-review/before-after.md)
+- [Reproducible notebook](notebooks/well_architected_review.ipynb): recomputes the review statuses, findings, before/after template counts, tests and cost controls from this repository
+
+---
+
 ## Project Structure
 
 ```
