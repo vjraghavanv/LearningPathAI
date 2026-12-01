@@ -5,8 +5,18 @@
    "Type": "AWS::Amplify::App",
    "Properties": {
     "BuildSpec": "version: 1\nfrontend:\n  phases:\n    preBuild:\n      commands:\n        - npm ci\n    build:\n      commands:\n        - npm run build\n  artifacts:\n    baseDirectory: dist\n    files:\n      - '**/*'\n  cache:\n    paths:\n      - node_modules/**/*",
+    "CustomRules": [
+     {
+      "Source": "</^[^.]+$|\\.(?!(css|gif|ico|jpg|js|png|txt|svg|woff|woff2|ttf|map|json|webp)$)([^.]+$)/>",
+      "Status": "200",
+      "Target": "/index.html"
+     }
+    ],
     "Description": "LearningPath AI React + Vite frontend",
     "Name": "LearningPathAI-Frontend"
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIFrontend"
    }
   },
   "LearningPathAIMainBranch": {
@@ -21,6 +31,9 @@
     "BranchName": "main",
     "Description": "Production branch",
     "EnableAutoBuild": true
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIMainBranch"
    }
   },
   "LearningPathAIUserPoolD2387845": {
@@ -73,7 +86,10 @@
     }
    },
    "UpdateReplacePolicy": "Delete",
-   "DeletionPolicy": "Delete"
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIUserPool/Resource"
+   }
   },
   "LearningPathAIUserPoolLearningPathAIWebClient98FE6F7C": {
    "Type": "AWS::Cognito::UserPoolClient",
@@ -155,25 +171,21 @@
     "UserPoolId": {
      "Ref": "LearningPathAIUserPoolD2387845"
     }
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIUserPool/LearningPathAIWebClient/Resource"
    }
   },
   "LearningPathAIUserPoolLearningPathAIDomain4767CE55": {
    "Type": "AWS::Cognito::UserPoolDomain",
    "Properties": {
-    "Domain": {
-     "Fn::Join": [
-      "",
-      [
-       "learningpath-ai-",
-       {
-        "Ref": "AWS::AccountId"
-       }
-      ]
-     ]
-    },
+    "Domain": "learningpath-ai-575152933064",
     "UserPoolId": {
      "Ref": "LearningPathAIUserPoolD2387845"
     }
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIUserPool/LearningPathAIDomain/Resource"
    }
   },
   "LearningPathAITableBD9B6D96": {
@@ -207,7 +219,10 @@
     "TableName": "LearningPathAI"
    },
    "UpdateReplacePolicy": "Delete",
-   "DeletionPolicy": "Delete"
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAITable/Resource"
+   }
   },
   "ResourceManagerRole265BF90E": {
    "Type": "AWS::IAM::Role",
@@ -239,6 +254,9 @@
       ]
      }
     ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/ResourceManagerRole/Resource"
    }
   },
   "ResourceManagerRoleDefaultPolicy9C54B5D2": {
@@ -248,11 +266,11 @@
      "Statement": [
       {
        "Action": [
-        "dynamodb:PutItem",
+        "dynamodb:DeleteItem",
         "dynamodb:GetItem",
+        "dynamodb:PutItem",
         "dynamodb:Query",
-        "dynamodb:UpdateItem",
-        "dynamodb:DeleteItem"
+        "dynamodb:UpdateItem"
        ],
        "Effect": "Allow",
        "Resource": {
@@ -264,8 +282,8 @@
       },
       {
        "Action": [
-        "xray:PutTraceSegments",
-        "xray:PutTelemetryRecords"
+        "xray:PutTelemetryRecords",
+        "xray:PutTraceSegments"
        ],
        "Effect": "Allow",
        "Resource": "*"
@@ -273,18 +291,7 @@
       {
        "Action": "lambda:InvokeFunction",
        "Effect": "Allow",
-       "Resource": {
-        "Fn::Join": [
-         "",
-         [
-          "arn:aws:lambda:us-east-1:",
-          {
-           "Ref": "AWS::AccountId"
-          },
-          ":function:learningpath-ai-ai-analyzer"
-         ]
-        ]
-       }
+       "Resource": "arn:aws:lambda:us-east-1:575152933064:function:learningpath-ai-ai-analyzer"
       }
      ],
      "Version": "2012-10-17"
@@ -295,6 +302,9 @@
       "Ref": "ResourceManagerRole265BF90E"
      }
     ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/ResourceManagerRole/DefaultPolicy/Resource"
    }
   },
   "AiAnalyzerRole48E05D14": {
@@ -327,6 +337,9 @@
       ]
      }
     ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/AiAnalyzerRole/Resource"
    }
   },
   "AiAnalyzerRoleDefaultPolicyAD121F99": {
@@ -336,11 +349,11 @@
      "Statement": [
       {
        "Action": [
-        "dynamodb:PutItem",
+        "dynamodb:DeleteItem",
         "dynamodb:GetItem",
+        "dynamodb:PutItem",
         "dynamodb:Query",
-        "dynamodb:UpdateItem",
-        "dynamodb:DeleteItem"
+        "dynamodb:UpdateItem"
        ],
        "Effect": "Allow",
        "Resource": {
@@ -357,17 +370,17 @@
       },
       {
        "Action": [
-        "xray:PutTraceSegments",
-        "xray:PutTelemetryRecords"
+        "xray:PutTelemetryRecords",
+        "xray:PutTraceSegments"
        ],
        "Effect": "Allow",
        "Resource": "*"
       },
       {
        "Action": [
-        "sqs:SendMessage",
         "sqs:GetQueueAttributes",
-        "sqs:GetQueueUrl"
+        "sqs:GetQueueUrl",
+        "sqs:SendMessage"
        ],
        "Effect": "Allow",
        "Resource": {
@@ -386,6 +399,9 @@
       "Ref": "AiAnalyzerRole48E05D14"
      }
     ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/AiAnalyzerRole/DefaultPolicy/Resource"
    }
   },
   "CareerGoalManagerRole30EB12D7": {
@@ -418,6 +434,9 @@
       ]
      }
     ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/CareerGoalManagerRole/Resource"
    }
   },
   "CareerGoalManagerRoleDefaultPolicy09D7D53F": {
@@ -427,11 +446,11 @@
      "Statement": [
       {
        "Action": [
-        "dynamodb:PutItem",
+        "dynamodb:DeleteItem",
         "dynamodb:GetItem",
+        "dynamodb:PutItem",
         "dynamodb:Query",
-        "dynamodb:UpdateItem",
-        "dynamodb:DeleteItem"
+        "dynamodb:UpdateItem"
        ],
        "Effect": "Allow",
        "Resource": {
@@ -443,8 +462,8 @@
       },
       {
        "Action": [
-        "xray:PutTraceSegments",
-        "xray:PutTelemetryRecords"
+        "xray:PutTelemetryRecords",
+        "xray:PutTraceSegments"
        ],
        "Effect": "Allow",
        "Resource": "*"
@@ -452,18 +471,7 @@
       {
        "Action": "lambda:InvokeFunction",
        "Effect": "Allow",
-       "Resource": {
-        "Fn::Join": [
-         "",
-         [
-          "arn:aws:lambda:us-east-1:",
-          {
-           "Ref": "AWS::AccountId"
-          },
-          ":function:learningpath-ai-ai-planner"
-         ]
-        ]
-       }
+       "Resource": "arn:aws:lambda:us-east-1:575152933064:function:learningpath-ai-ai-planner"
       }
      ],
      "Version": "2012-10-17"
@@ -474,6 +482,9 @@
       "Ref": "CareerGoalManagerRole30EB12D7"
      }
     ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/CareerGoalManagerRole/DefaultPolicy/Resource"
    }
   },
   "AiPlannerRoleE7A3A11D": {
@@ -506,6 +517,9 @@
       ]
      }
     ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/AiPlannerRole/Resource"
    }
   },
   "AiPlannerRoleDefaultPolicy62F4B788": {
@@ -515,11 +529,11 @@
      "Statement": [
       {
        "Action": [
-        "dynamodb:PutItem",
+        "dynamodb:DeleteItem",
         "dynamodb:GetItem",
+        "dynamodb:PutItem",
         "dynamodb:Query",
-        "dynamodb:UpdateItem",
-        "dynamodb:DeleteItem"
+        "dynamodb:UpdateItem"
        ],
        "Effect": "Allow",
        "Resource": {
@@ -536,17 +550,17 @@
       },
       {
        "Action": [
-        "xray:PutTraceSegments",
-        "xray:PutTelemetryRecords"
+        "xray:PutTelemetryRecords",
+        "xray:PutTraceSegments"
        ],
        "Effect": "Allow",
        "Resource": "*"
       },
       {
        "Action": [
-        "sqs:SendMessage",
         "sqs:GetQueueAttributes",
-        "sqs:GetQueueUrl"
+        "sqs:GetQueueUrl",
+        "sqs:SendMessage"
        ],
        "Effect": "Allow",
        "Resource": {
@@ -565,6 +579,9 @@
       "Ref": "AiPlannerRoleE7A3A11D"
      }
     ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/AiPlannerRole/DefaultPolicy/Resource"
    }
   },
   "DashboardApiRoleE8C5313C": {
@@ -597,6 +614,9 @@
       ]
      }
     ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/DashboardApiRole/Resource"
    }
   },
   "DashboardApiRoleDefaultPolicy841BE9CB": {
@@ -619,8 +639,8 @@
       },
       {
        "Action": [
-        "xray:PutTraceSegments",
-        "xray:PutTelemetryRecords"
+        "xray:PutTelemetryRecords",
+        "xray:PutTraceSegments"
        ],
        "Effect": "Allow",
        "Resource": "*"
@@ -634,6 +654,9 @@
       "Ref": "DashboardApiRoleE8C5313C"
      }
     ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/DashboardApiRole/DefaultPolicy/Resource"
    }
   },
   "ProgressTrackerRole334B43C5": {
@@ -666,6 +689,9 @@
       ]
      }
     ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/ProgressTrackerRole/Resource"
    }
   },
   "ProgressTrackerRoleDefaultPolicy4CE0F64B": {
@@ -675,11 +701,11 @@
      "Statement": [
       {
        "Action": [
-        "dynamodb:PutItem",
+        "dynamodb:DeleteItem",
         "dynamodb:GetItem",
+        "dynamodb:PutItem",
         "dynamodb:Query",
-        "dynamodb:UpdateItem",
-        "dynamodb:DeleteItem"
+        "dynamodb:UpdateItem"
        ],
        "Effect": "Allow",
        "Resource": {
@@ -691,8 +717,8 @@
       },
       {
        "Action": [
-        "xray:PutTraceSegments",
-        "xray:PutTelemetryRecords"
+        "xray:PutTelemetryRecords",
+        "xray:PutTraceSegments"
        ],
        "Effect": "Allow",
        "Resource": "*"
@@ -700,24 +726,13 @@
       {
        "Action": "lambda:InvokeFunction",
        "Effect": "Allow",
-       "Resource": {
-        "Fn::Join": [
-         "",
-         [
-          "arn:aws:lambda:us-east-1:",
-          {
-           "Ref": "AWS::AccountId"
-          },
-          ":function:learningpath-ai-ai-planner"
-         ]
-        ]
-       }
+       "Resource": "arn:aws:lambda:us-east-1:575152933064:function:learningpath-ai-ai-planner"
       },
       {
        "Action": [
-        "sqs:SendMessage",
         "sqs:GetQueueAttributes",
-        "sqs:GetQueueUrl"
+        "sqs:GetQueueUrl",
+        "sqs:SendMessage"
        ],
        "Effect": "Allow",
        "Resource": {
@@ -736,6 +751,9 @@
       "Ref": "ProgressTrackerRole334B43C5"
      }
     ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/ProgressTrackerRole/DefaultPolicy/Resource"
    }
   },
   "SearchServiceRole07C1C773": {
@@ -768,6 +786,9 @@
       ]
      }
     ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/SearchServiceRole/Resource"
    }
   },
   "SearchServiceRoleDefaultPolicyDF40B5BC": {
@@ -790,8 +811,8 @@
       },
       {
        "Action": [
-        "xray:PutTraceSegments",
-        "xray:PutTelemetryRecords"
+        "xray:PutTelemetryRecords",
+        "xray:PutTraceSegments"
        ],
        "Effect": "Allow",
        "Resource": "*"
@@ -805,13 +826,17 @@
       "Ref": "SearchServiceRole07C1C773"
      }
     ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/SearchServiceRole/DefaultPolicy/Resource"
    }
   },
   "AiPlannerRealFunctionC11F7DCB": {
    "Type": "AWS::Lambda::Function",
    "Properties": {
     "Code": {
-     "ZipFile": "def handler(event, context):\n    return {'statusCode': 200, 'body': 'placeholder'}\n"
+     "S3Bucket": "cdk-hnb659fds-assets-575152933064-us-east-1",
+     "S3Key": "a3080888a4af10d94ccc0e451f7f7dcc43ebfe30165c452650070f79796f6882.zip"
     },
     "Description": "LearningPath AI — AI_Planner Lambda",
     "Environment": {
@@ -852,7 +877,13 @@
    "DependsOn": [
     "AiPlannerRoleDefaultPolicy62F4B788",
     "AiPlannerRoleE7A3A11D"
-   ]
+   ],
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/AiPlannerRealFunction/Resource",
+    "aws:asset:path": "asset.a3080888a4af10d94ccc0e451f7f7dcc43ebfe30165c452650070f79796f6882",
+    "aws:asset:is-bundled": true,
+    "aws:asset:property": "Code"
+   }
   },
   "AiPlannerRealFunctionEventInvokeConfigC09FD0A6": {
    "Type": "AWS::Lambda::EventInvokeConfig",
@@ -873,13 +904,17 @@
     "MaximumEventAgeInSeconds": 3600,
     "MaximumRetryAttempts": 2,
     "Qualifier": "$LATEST"
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/AiPlannerRealFunction/EventInvokeConfig/Resource"
    }
   },
   "CareerGoalManagerRealFunction944946EA": {
    "Type": "AWS::Lambda::Function",
    "Properties": {
     "Code": {
-     "ZipFile": "def handler(event, context):\n    return {'statusCode': 200, 'body': 'placeholder'}\n"
+     "S3Bucket": "cdk-hnb659fds-assets-575152933064-us-east-1",
+     "S3Key": "a4af321ba4db548db492d245f761763f84a08d884535528c11f57d2867de4057.zip"
     },
     "Description": "LearningPath AI — CareerGoalManager Lambda",
     "Environment": {
@@ -921,13 +956,20 @@
    "DependsOn": [
     "CareerGoalManagerRoleDefaultPolicy09D7D53F",
     "CareerGoalManagerRole30EB12D7"
-   ]
+   ],
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/CareerGoalManagerRealFunction/Resource",
+    "aws:asset:path": "asset.a4af321ba4db548db492d245f761763f84a08d884535528c11f57d2867de4057",
+    "aws:asset:is-bundled": true,
+    "aws:asset:property": "Code"
+   }
   },
   "AiAnalyzerRealFunction16E4A5FF": {
    "Type": "AWS::Lambda::Function",
    "Properties": {
     "Code": {
-     "ZipFile": "def handler(event, context):\n    return {'statusCode': 200, 'body': 'placeholder'}\n"
+     "S3Bucket": "cdk-hnb659fds-assets-575152933064-us-east-1",
+     "S3Key": "f88629279cfec5540caa0bbd8fe7f0a239556ab2af81bf70484cba8e475022a6.zip"
     },
     "Description": "LearningPath AI — AI_Analyzer Lambda",
     "Environment": {
@@ -968,7 +1010,13 @@
    "DependsOn": [
     "AiAnalyzerRoleDefaultPolicyAD121F99",
     "AiAnalyzerRole48E05D14"
-   ]
+   ],
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/AiAnalyzerRealFunction/Resource",
+    "aws:asset:path": "asset.f88629279cfec5540caa0bbd8fe7f0a239556ab2af81bf70484cba8e475022a6",
+    "aws:asset:is-bundled": true,
+    "aws:asset:property": "Code"
+   }
   },
   "AiAnalyzerRealFunctionEventInvokeConfigAD9A6C9A": {
    "Type": "AWS::Lambda::EventInvokeConfig",
@@ -989,13 +1037,17 @@
     "MaximumEventAgeInSeconds": 3600,
     "MaximumRetryAttempts": 2,
     "Qualifier": "$LATEST"
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/AiAnalyzerRealFunction/EventInvokeConfig/Resource"
    }
   },
   "ResourceManagerRealFunction9AE6E647": {
    "Type": "AWS::Lambda::Function",
    "Properties": {
     "Code": {
-     "ZipFile": "def handler(event, context):\n    return {'statusCode': 200, 'body': 'placeholder'}\n"
+     "S3Bucket": "cdk-hnb659fds-assets-575152933064-us-east-1",
+     "S3Key": "bf7feeb1660b1bb4b9bb090d8c98aa283bea489f9b75ea90930141b5d14b2511.zip"
     },
     "Description": "LearningPath AI — ResourceManager Lambda",
     "Environment": {
@@ -1037,13 +1089,20 @@
    "DependsOn": [
     "ResourceManagerRoleDefaultPolicy9C54B5D2",
     "ResourceManagerRole265BF90E"
-   ]
+   ],
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/ResourceManagerRealFunction/Resource",
+    "aws:asset:path": "asset.bf7feeb1660b1bb4b9bb090d8c98aa283bea489f9b75ea90930141b5d14b2511",
+    "aws:asset:is-bundled": true,
+    "aws:asset:property": "Code"
+   }
   },
   "DashboardApiRealFunction1A5327D4": {
    "Type": "AWS::Lambda::Function",
    "Properties": {
     "Code": {
-     "ZipFile": "def handler(event, context):\n    return {'statusCode': 200, 'body': 'placeholder'}\n"
+     "S3Bucket": "cdk-hnb659fds-assets-575152933064-us-east-1",
+     "S3Key": "b5fe55b864830cdb956034282fdb89fa3e4cc167c9ba3d302bd67b3de0eddf83.zip"
     },
     "Description": "LearningPath AI — DashboardAPI Lambda",
     "Environment": {
@@ -1083,13 +1142,20 @@
    "DependsOn": [
     "DashboardApiRoleDefaultPolicy841BE9CB",
     "DashboardApiRoleE8C5313C"
-   ]
+   ],
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/DashboardApiRealFunction/Resource",
+    "aws:asset:path": "asset.b5fe55b864830cdb956034282fdb89fa3e4cc167c9ba3d302bd67b3de0eddf83",
+    "aws:asset:is-bundled": true,
+    "aws:asset:property": "Code"
+   }
   },
   "ProgressTrackerRealFunctionFEC4365F": {
    "Type": "AWS::Lambda::Function",
    "Properties": {
     "Code": {
-     "ZipFile": "def handler(event, context):\n    return {'statusCode': 200, 'body': 'placeholder'}\n"
+     "S3Bucket": "cdk-hnb659fds-assets-575152933064-us-east-1",
+     "S3Key": "30d3a48fedd15ce3687cc07589ef9e858553551ccc64e79bf167545bc7ef3c5c.zip"
     },
     "Description": "LearningPath AI — ProgressTracker Lambda",
     "Environment": {
@@ -1130,7 +1196,13 @@
    "DependsOn": [
     "ProgressTrackerRoleDefaultPolicy4CE0F64B",
     "ProgressTrackerRole334B43C5"
-   ]
+   ],
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/ProgressTrackerRealFunction/Resource",
+    "aws:asset:path": "asset.30d3a48fedd15ce3687cc07589ef9e858553551ccc64e79bf167545bc7ef3c5c",
+    "aws:asset:is-bundled": true,
+    "aws:asset:property": "Code"
+   }
   },
   "ProgressTrackerRealFunctionEventInvokeConfig163BFB91": {
    "Type": "AWS::Lambda::EventInvokeConfig",
@@ -1151,13 +1223,17 @@
     "MaximumEventAgeInSeconds": 3600,
     "MaximumRetryAttempts": 2,
     "Qualifier": "$LATEST"
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/ProgressTrackerRealFunction/EventInvokeConfig/Resource"
    }
   },
   "SearchServiceRealFunction6F9B8AC1": {
    "Type": "AWS::Lambda::Function",
    "Properties": {
     "Code": {
-     "ZipFile": "def handler(event, context):\n    return {'statusCode': 200, 'body': 'placeholder'}\n"
+     "S3Bucket": "cdk-hnb659fds-assets-575152933064-us-east-1",
+     "S3Key": "a9265edda40f5b41f583de4079673b042a91e5c2f970454a99491536bac648d4.zip"
     },
     "Description": "LearningPath AI — SearchService Lambda",
     "Environment": {
@@ -1197,7 +1273,13 @@
    "DependsOn": [
     "SearchServiceRoleDefaultPolicyDF40B5BC",
     "SearchServiceRole07C1C773"
-   ]
+   ],
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/SearchServiceRealFunction/Resource",
+    "aws:asset:path": "asset.a9265edda40f5b41f583de4079673b042a91e5c2f970454a99491536bac648d4",
+    "aws:asset:is-bundled": true,
+    "aws:asset:property": "Code"
+   }
   },
   "StreakResetRuleA04EBF71": {
    "Type": "AWS::Events::Rule",
@@ -1218,6 +1300,9 @@
       "Input": "{\"source\":\"aws.events\"}"
      }
     ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/StreakResetRule/Resource"
    }
   },
   "StreakResetRuleAllowEventRuleLearningPathAiStackProgressTrackerRealFunctionB4EDC930E5D09193": {
@@ -1237,6 +1322,9 @@
       "Arn"
      ]
     }
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/StreakResetRule/AllowEventRuleLearningPathAiStackProgressTrackerRealFunctionB4EDC930"
    }
   },
   "AsyncFailureQueue12E179B5": {
@@ -1247,7 +1335,10 @@
     "SqsManagedSseEnabled": true
    },
    "UpdateReplacePolicy": "Delete",
-   "DeletionPolicy": "Delete"
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/AsyncFailureQueue/Resource"
+   }
   },
   "AsyncFailureQueuePolicy06552A14": {
    "Type": "AWS::SQS::QueuePolicy",
@@ -1280,6 +1371,9 @@
       "Ref": "AsyncFailureQueue12E179B5"
      }
     ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/AsyncFailureQueue/Policy/Resource"
    }
   },
   "ApiAccessLogsE9DF007D": {
@@ -1289,13 +1383,19 @@
     "RetentionInDays": 30
    },
    "UpdateReplacePolicy": "Delete",
-   "DeletionPolicy": "Delete"
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/ApiAccessLogs/Resource"
+   }
   },
   "LearningPathAIApiE567CA2F": {
    "Type": "AWS::ApiGateway::RestApi",
    "Properties": {
     "Description": "LearningPath AI REST API",
     "Name": "LearningPathAI-API"
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIApi/Resource"
    }
   },
   "LearningPathAIApiCloudWatchRole1C87E5FE": {
@@ -1329,7 +1429,10 @@
     ]
    },
    "UpdateReplacePolicy": "Retain",
-   "DeletionPolicy": "Retain"
+   "DeletionPolicy": "Retain",
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIApi/CloudWatchRole/Resource"
+   }
   },
   "LearningPathAIApiAccountC1E42637": {
    "Type": "AWS::ApiGateway::Account",
@@ -1345,9 +1448,12 @@
     "LearningPathAIApiE567CA2F"
    ],
    "UpdateReplacePolicy": "Retain",
-   "DeletionPolicy": "Retain"
+   "DeletionPolicy": "Retain",
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIApi/Account"
+   }
   },
-  "LearningPathAIApiDeployment909D0499c92cb41f2a91cc2cf186b94d0cf68aea": {
+  "LearningPathAIApiDeployment909D04993412a85d92ad01c4eaa8f68fbacc5087": {
    "Type": "AWS::ApiGateway::Deployment",
    "Properties": {
     "Description": "LearningPath AI REST API",
@@ -1387,9 +1493,11 @@
     "LearningPathAIApiresourcesA3658EE0",
     "LearningPathAIApisearchGET042FEF93",
     "LearningPathAIApisearchOPTIONSD8D84598",
-    "LearningPathAIApisearch5747CAAC"
+    "LearningPathAIApisearch5747CAAC",
+    "LearningPathAICognitoAuthorizer0A9298B6"
    ],
    "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIApi/Deployment/Resource",
     "aws:cdk:do-not-refactor": true
    }
   },
@@ -1406,7 +1514,7 @@
      "Format": "{\"requestId\":\"$context.requestId\",\"ip\":\"$context.identity.sourceIp\",\"user\":\"$context.identity.user\",\"requestTime\":\"$context.requestTime\",\"httpMethod\":\"$context.httpMethod\",\"resourcePath\":\"$context.resourcePath\",\"status\":\"$context.status\",\"protocol\":\"$context.protocol\",\"responseLength\":\"$context.responseLength\"}"
     },
     "DeploymentId": {
-     "Ref": "LearningPathAIApiDeployment909D0499c92cb41f2a91cc2cf186b94d0cf68aea"
+     "Ref": "LearningPathAIApiDeployment909D04993412a85d92ad01c4eaa8f68fbacc5087"
     },
     "MethodSettings": [
      {
@@ -1425,7 +1533,10 @@
    },
    "DependsOn": [
     "LearningPathAIApiAccountC1E42637"
-   ]
+   ],
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIApi/DeploymentStage.prod/Resource"
+   }
   },
   "LearningPathAIApiOPTIONS6AE68153": {
    "Type": "AWS::ApiGateway::Method",
@@ -1491,6 +1602,9 @@
     "RestApiId": {
      "Ref": "LearningPathAIApiE567CA2F"
     }
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIApi/Default/OPTIONS/Resource"
    }
   },
   "LearningPathAIApiresourcesA3658EE0": {
@@ -1506,6 +1620,9 @@
     "RestApiId": {
      "Ref": "LearningPathAIApiE567CA2F"
     }
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIApi/Default/resources/Resource"
    }
   },
   "LearningPathAIApiresourcesOPTIONS63D26B8F": {
@@ -1569,6 +1686,9 @@
     "RestApiId": {
      "Ref": "LearningPathAIApiE567CA2F"
     }
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIApi/Default/resources/OPTIONS/Resource"
    }
   },
   "LearningPathAIApiresourcesPOSTApiPermissionLearningPathAiStackLearningPathAIApiADE4CC95POSTresources43B355E9": {
@@ -1586,15 +1706,7 @@
      "Fn::Join": [
       "",
       [
-       "arn:",
-       {
-        "Ref": "AWS::Partition"
-       },
-       ":execute-api:us-east-1:",
-       {
-        "Ref": "AWS::AccountId"
-       },
-       ":",
+       "arn:aws:execute-api:us-east-1:575152933064:",
        {
         "Ref": "LearningPathAIApiE567CA2F"
        },
@@ -1606,6 +1718,9 @@
       ]
      ]
     }
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIApi/Default/resources/POST/ApiPermission.LearningPathAiStackLearningPathAIApiADE4CC95.POST..resources"
    }
   },
   "LearningPathAIApiresourcesPOSTApiPermissionTestLearningPathAiStackLearningPathAIApiADE4CC95POSTresources9657ECBE": {
@@ -1623,15 +1738,7 @@
      "Fn::Join": [
       "",
       [
-       "arn:",
-       {
-        "Ref": "AWS::Partition"
-       },
-       ":execute-api:us-east-1:",
-       {
-        "Ref": "AWS::AccountId"
-       },
-       ":",
+       "arn:aws:execute-api:us-east-1:575152933064:",
        {
         "Ref": "LearningPathAIApiE567CA2F"
        },
@@ -1639,6 +1746,9 @@
       ]
      ]
     }
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIApi/Default/resources/POST/ApiPermission.Test.LearningPathAiStackLearningPathAIApiADE4CC95.POST..resources"
    }
   },
   "LearningPathAIApiresourcesPOSTB5C3D711": {
@@ -1656,11 +1766,7 @@
       "Fn::Join": [
        "",
        [
-        "arn:",
-        {
-         "Ref": "AWS::Partition"
-        },
-        ":apigateway:us-east-1:lambda:path/2015-03-31/functions/",
+        "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/",
         {
          "Fn::GetAtt": [
           "ResourceManagerRealFunction9AE6E647",
@@ -1684,6 +1790,9 @@
     "RestApiId": {
      "Ref": "LearningPathAIApiE567CA2F"
     }
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIApi/Default/resources/POST/Resource"
    }
   },
   "LearningPathAIApiresourcesGETApiPermissionLearningPathAiStackLearningPathAIApiADE4CC95GETresources216BA791": {
@@ -1701,15 +1810,7 @@
      "Fn::Join": [
       "",
       [
-       "arn:",
-       {
-        "Ref": "AWS::Partition"
-       },
-       ":execute-api:us-east-1:",
-       {
-        "Ref": "AWS::AccountId"
-       },
-       ":",
+       "arn:aws:execute-api:us-east-1:575152933064:",
        {
         "Ref": "LearningPathAIApiE567CA2F"
        },
@@ -1721,6 +1822,9 @@
       ]
      ]
     }
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIApi/Default/resources/GET/ApiPermission.LearningPathAiStackLearningPathAIApiADE4CC95.GET..resources"
    }
   },
   "LearningPathAIApiresourcesGETApiPermissionTestLearningPathAiStackLearningPathAIApiADE4CC95GETresourcesEB395232": {
@@ -1738,15 +1842,7 @@
      "Fn::Join": [
       "",
       [
-       "arn:",
-       {
-        "Ref": "AWS::Partition"
-       },
-       ":execute-api:us-east-1:",
-       {
-        "Ref": "AWS::AccountId"
-       },
-       ":",
+       "arn:aws:execute-api:us-east-1:575152933064:",
        {
         "Ref": "LearningPathAIApiE567CA2F"
        },
@@ -1754,6 +1850,9 @@
       ]
      ]
     }
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIApi/Default/resources/GET/ApiPermission.Test.LearningPathAiStackLearningPathAIApiADE4CC95.GET..resources"
    }
   },
   "LearningPathAIApiresourcesGETE8A32B6E": {
@@ -1771,11 +1870,7 @@
       "Fn::Join": [
        "",
        [
-        "arn:",
-        {
-         "Ref": "AWS::Partition"
-        },
-        ":apigateway:us-east-1:lambda:path/2015-03-31/functions/",
+        "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/",
         {
          "Fn::GetAtt": [
           "ResourceManagerRealFunction9AE6E647",
@@ -1793,6 +1888,9 @@
     "RestApiId": {
      "Ref": "LearningPathAIApiE567CA2F"
     }
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIApi/Default/resources/GET/Resource"
    }
   },
   "LearningPathAIApiresourcesid2BFC45A3": {
@@ -1805,6 +1903,9 @@
     "RestApiId": {
      "Ref": "LearningPathAIApiE567CA2F"
     }
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIApi/Default/resources/{id}/Resource"
    }
   },
   "LearningPathAIApiresourcesidOPTIONS415BE505": {
@@ -1868,6 +1969,9 @@
     "RestApiId": {
      "Ref": "LearningPathAIApiE567CA2F"
     }
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIApi/Default/resources/{id}/OPTIONS/Resource"
    }
   },
   "LearningPathAIApiresourcesidPUTApiPermissionLearningPathAiStackLearningPathAIApiADE4CC95PUTresourcesid6932D1F5": {
@@ -1885,15 +1989,7 @@
      "Fn::Join": [
       "",
       [
-       "arn:",
-       {
-        "Ref": "AWS::Partition"
-       },
-       ":execute-api:us-east-1:",
-       {
-        "Ref": "AWS::AccountId"
-       },
-       ":",
+       "arn:aws:execute-api:us-east-1:575152933064:",
        {
         "Ref": "LearningPathAIApiE567CA2F"
        },
@@ -1905,6 +2001,9 @@
       ]
      ]
     }
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIApi/Default/resources/{id}/PUT/ApiPermission.LearningPathAiStackLearningPathAIApiADE4CC95.PUT..resources.{id}"
    }
   },
   "LearningPathAIApiresourcesidPUTApiPermissionTestLearningPathAiStackLearningPathAIApiADE4CC95PUTresourcesid0E9C32AC": {
@@ -1922,15 +2021,7 @@
      "Fn::Join": [
       "",
       [
-       "arn:",
-       {
-        "Ref": "AWS::Partition"
-       },
-       ":execute-api:us-east-1:",
-       {
-        "Ref": "AWS::AccountId"
-       },
-       ":",
+       "arn:aws:execute-api:us-east-1:575152933064:",
        {
         "Ref": "LearningPathAIApiE567CA2F"
        },
@@ -1938,6 +2029,9 @@
       ]
      ]
     }
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIApi/Default/resources/{id}/PUT/ApiPermission.Test.LearningPathAiStackLearningPathAIApiADE4CC95.PUT..resources.{id}"
    }
   },
   "LearningPathAIApiresourcesidPUTD898584A": {
@@ -1955,11 +2049,7 @@
       "Fn::Join": [
        "",
        [
-        "arn:",
-        {
-         "Ref": "AWS::Partition"
-        },
-        ":apigateway:us-east-1:lambda:path/2015-03-31/functions/",
+        "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/",
         {
          "Fn::GetAtt": [
           "ResourceManagerRealFunction9AE6E647",
@@ -1983,6 +2073,9 @@
     "RestApiId": {
      "Ref": "LearningPathAIApiE567CA2F"
     }
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIApi/Default/resources/{id}/PUT/Resource"
    }
   },
   "LearningPathAIApiresourcesidDELETEApiPermissionLearningPathAiStackLearningPathAIApiADE4CC95DELETEresourcesid703687F2": {
@@ -2000,15 +2093,7 @@
      "Fn::Join": [
       "",
       [
-       "arn:",
-       {
-        "Ref": "AWS::Partition"
-       },
-       ":execute-api:us-east-1:",
-       {
-        "Ref": "AWS::AccountId"
-       },
-       ":",
+       "arn:aws:execute-api:us-east-1:575152933064:",
        {
         "Ref": "LearningPathAIApiE567CA2F"
        },
@@ -2020,6 +2105,9 @@
       ]
      ]
     }
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIApi/Default/resources/{id}/DELETE/ApiPermission.LearningPathAiStackLearningPathAIApiADE4CC95.DELETE..resources.{id}"
    }
   },
   "LearningPathAIApiresourcesidDELETEApiPermissionTestLearningPathAiStackLearningPathAIApiADE4CC95DELETEresourcesid231B641E": {
@@ -2037,15 +2125,7 @@
      "Fn::Join": [
       "",
       [
-       "arn:",
-       {
-        "Ref": "AWS::Partition"
-       },
-       ":execute-api:us-east-1:",
-       {
-        "Ref": "AWS::AccountId"
-       },
-       ":",
+       "arn:aws:execute-api:us-east-1:575152933064:",
        {
         "Ref": "LearningPathAIApiE567CA2F"
        },
@@ -2053,6 +2133,9 @@
       ]
      ]
     }
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIApi/Default/resources/{id}/DELETE/ApiPermission.Test.LearningPathAiStackLearningPathAIApiADE4CC95.DELETE..resources.{id}"
    }
   },
   "LearningPathAIApiresourcesidDELETE8F717C5F": {
@@ -2070,11 +2153,7 @@
       "Fn::Join": [
        "",
        [
-        "arn:",
-        {
-         "Ref": "AWS::Partition"
-        },
-        ":apigateway:us-east-1:lambda:path/2015-03-31/functions/",
+        "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/",
         {
          "Fn::GetAtt": [
           "ResourceManagerRealFunction9AE6E647",
@@ -2092,6 +2171,9 @@
     "RestApiId": {
      "Ref": "LearningPathAIApiE567CA2F"
     }
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIApi/Default/resources/{id}/DELETE/Resource"
    }
   },
   "LearningPathAIApianalyze8D257739": {
@@ -2107,6 +2189,9 @@
     "RestApiId": {
      "Ref": "LearningPathAIApiE567CA2F"
     }
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIApi/Default/analyze/Resource"
    }
   },
   "LearningPathAIApianalyzeOPTIONS3E2E1C0C": {
@@ -2170,6 +2255,9 @@
     "RestApiId": {
      "Ref": "LearningPathAIApiE567CA2F"
     }
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIApi/Default/analyze/OPTIONS/Resource"
    }
   },
   "LearningPathAIApianalyzePOSTApiPermissionLearningPathAiStackLearningPathAIApiADE4CC95POSTanalyze392CFF63": {
@@ -2187,15 +2275,7 @@
      "Fn::Join": [
       "",
       [
-       "arn:",
-       {
-        "Ref": "AWS::Partition"
-       },
-       ":execute-api:us-east-1:",
-       {
-        "Ref": "AWS::AccountId"
-       },
-       ":",
+       "arn:aws:execute-api:us-east-1:575152933064:",
        {
         "Ref": "LearningPathAIApiE567CA2F"
        },
@@ -2207,6 +2287,9 @@
       ]
      ]
     }
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIApi/Default/analyze/POST/ApiPermission.LearningPathAiStackLearningPathAIApiADE4CC95.POST..analyze"
    }
   },
   "LearningPathAIApianalyzePOSTApiPermissionTestLearningPathAiStackLearningPathAIApiADE4CC95POSTanalyze1E80AA42": {
@@ -2224,15 +2307,7 @@
      "Fn::Join": [
       "",
       [
-       "arn:",
-       {
-        "Ref": "AWS::Partition"
-       },
-       ":execute-api:us-east-1:",
-       {
-        "Ref": "AWS::AccountId"
-       },
-       ":",
+       "arn:aws:execute-api:us-east-1:575152933064:",
        {
         "Ref": "LearningPathAIApiE567CA2F"
        },
@@ -2240,6 +2315,9 @@
       ]
      ]
     }
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIApi/Default/analyze/POST/ApiPermission.Test.LearningPathAiStackLearningPathAIApiADE4CC95.POST..analyze"
    }
   },
   "LearningPathAIApianalyzePOST474D6199": {
@@ -2257,11 +2335,7 @@
       "Fn::Join": [
        "",
        [
-        "arn:",
-        {
-         "Ref": "AWS::Partition"
-        },
-        ":apigateway:us-east-1:lambda:path/2015-03-31/functions/",
+        "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/",
         {
          "Fn::GetAtt": [
           "AiAnalyzerRealFunction16E4A5FF",
@@ -2285,6 +2359,9 @@
     "RestApiId": {
      "Ref": "LearningPathAIApiE567CA2F"
     }
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIApi/Default/analyze/POST/Resource"
    }
   },
   "LearningPathAIApicareergoal19C5661A": {
@@ -2300,6 +2377,9 @@
     "RestApiId": {
      "Ref": "LearningPathAIApiE567CA2F"
     }
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIApi/Default/career-goal/Resource"
    }
   },
   "LearningPathAIApicareergoalOPTIONS4E56BFAF": {
@@ -2363,6 +2443,9 @@
     "RestApiId": {
      "Ref": "LearningPathAIApiE567CA2F"
     }
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIApi/Default/career-goal/OPTIONS/Resource"
    }
   },
   "LearningPathAIApicareergoalPOSTApiPermissionLearningPathAiStackLearningPathAIApiADE4CC95POSTcareergoal380FFEE6": {
@@ -2380,15 +2463,7 @@
      "Fn::Join": [
       "",
       [
-       "arn:",
-       {
-        "Ref": "AWS::Partition"
-       },
-       ":execute-api:us-east-1:",
-       {
-        "Ref": "AWS::AccountId"
-       },
-       ":",
+       "arn:aws:execute-api:us-east-1:575152933064:",
        {
         "Ref": "LearningPathAIApiE567CA2F"
        },
@@ -2400,6 +2475,9 @@
       ]
      ]
     }
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIApi/Default/career-goal/POST/ApiPermission.LearningPathAiStackLearningPathAIApiADE4CC95.POST..career-goal"
    }
   },
   "LearningPathAIApicareergoalPOSTApiPermissionTestLearningPathAiStackLearningPathAIApiADE4CC95POSTcareergoal5C449824": {
@@ -2417,15 +2495,7 @@
      "Fn::Join": [
       "",
       [
-       "arn:",
-       {
-        "Ref": "AWS::Partition"
-       },
-       ":execute-api:us-east-1:",
-       {
-        "Ref": "AWS::AccountId"
-       },
-       ":",
+       "arn:aws:execute-api:us-east-1:575152933064:",
        {
         "Ref": "LearningPathAIApiE567CA2F"
        },
@@ -2433,6 +2503,9 @@
       ]
      ]
     }
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIApi/Default/career-goal/POST/ApiPermission.Test.LearningPathAiStackLearningPathAIApiADE4CC95.POST..career-goal"
    }
   },
   "LearningPathAIApicareergoalPOSTA465AB09": {
@@ -2450,11 +2523,7 @@
       "Fn::Join": [
        "",
        [
-        "arn:",
-        {
-         "Ref": "AWS::Partition"
-        },
-        ":apigateway:us-east-1:lambda:path/2015-03-31/functions/",
+        "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/",
         {
          "Fn::GetAtt": [
           "CareerGoalManagerRealFunction944946EA",
@@ -2478,6 +2547,9 @@
     "RestApiId": {
      "Ref": "LearningPathAIApiE567CA2F"
     }
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIApi/Default/career-goal/POST/Resource"
    }
   },
   "LearningPathAIApicareergoalPUTApiPermissionLearningPathAiStackLearningPathAIApiADE4CC95PUTcareergoal97CD27DB": {
@@ -2495,15 +2567,7 @@
      "Fn::Join": [
       "",
       [
-       "arn:",
-       {
-        "Ref": "AWS::Partition"
-       },
-       ":execute-api:us-east-1:",
-       {
-        "Ref": "AWS::AccountId"
-       },
-       ":",
+       "arn:aws:execute-api:us-east-1:575152933064:",
        {
         "Ref": "LearningPathAIApiE567CA2F"
        },
@@ -2515,6 +2579,9 @@
       ]
      ]
     }
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIApi/Default/career-goal/PUT/ApiPermission.LearningPathAiStackLearningPathAIApiADE4CC95.PUT..career-goal"
    }
   },
   "LearningPathAIApicareergoalPUTApiPermissionTestLearningPathAiStackLearningPathAIApiADE4CC95PUTcareergoalA3BDA28C": {
@@ -2532,15 +2599,7 @@
      "Fn::Join": [
       "",
       [
-       "arn:",
-       {
-        "Ref": "AWS::Partition"
-       },
-       ":execute-api:us-east-1:",
-       {
-        "Ref": "AWS::AccountId"
-       },
-       ":",
+       "arn:aws:execute-api:us-east-1:575152933064:",
        {
         "Ref": "LearningPathAIApiE567CA2F"
        },
@@ -2548,6 +2607,9 @@
       ]
      ]
     }
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIApi/Default/career-goal/PUT/ApiPermission.Test.LearningPathAiStackLearningPathAIApiADE4CC95.PUT..career-goal"
    }
   },
   "LearningPathAIApicareergoalPUT528E82BF": {
@@ -2565,11 +2627,7 @@
       "Fn::Join": [
        "",
        [
-        "arn:",
-        {
-         "Ref": "AWS::Partition"
-        },
-        ":apigateway:us-east-1:lambda:path/2015-03-31/functions/",
+        "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/",
         {
          "Fn::GetAtt": [
           "CareerGoalManagerRealFunction944946EA",
@@ -2593,6 +2651,9 @@
     "RestApiId": {
      "Ref": "LearningPathAIApiE567CA2F"
     }
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIApi/Default/career-goal/PUT/Resource"
    }
   },
   "LearningPathAIApilearningplan103802D9": {
@@ -2608,6 +2669,9 @@
     "RestApiId": {
      "Ref": "LearningPathAIApiE567CA2F"
     }
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIApi/Default/learning-plan/Resource"
    }
   },
   "LearningPathAIApilearningplanOPTIONS86668445": {
@@ -2671,6 +2735,9 @@
     "RestApiId": {
      "Ref": "LearningPathAIApiE567CA2F"
     }
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIApi/Default/learning-plan/OPTIONS/Resource"
    }
   },
   "LearningPathAIApilearningplanPOSTApiPermissionLearningPathAiStackLearningPathAIApiADE4CC95POSTlearningplanF4C646B3": {
@@ -2688,15 +2755,7 @@
      "Fn::Join": [
       "",
       [
-       "arn:",
-       {
-        "Ref": "AWS::Partition"
-       },
-       ":execute-api:us-east-1:",
-       {
-        "Ref": "AWS::AccountId"
-       },
-       ":",
+       "arn:aws:execute-api:us-east-1:575152933064:",
        {
         "Ref": "LearningPathAIApiE567CA2F"
        },
@@ -2708,6 +2767,9 @@
       ]
      ]
     }
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIApi/Default/learning-plan/POST/ApiPermission.LearningPathAiStackLearningPathAIApiADE4CC95.POST..learning-plan"
    }
   },
   "LearningPathAIApilearningplanPOSTApiPermissionTestLearningPathAiStackLearningPathAIApiADE4CC95POSTlearningplan77326343": {
@@ -2725,15 +2787,7 @@
      "Fn::Join": [
       "",
       [
-       "arn:",
-       {
-        "Ref": "AWS::Partition"
-       },
-       ":execute-api:us-east-1:",
-       {
-        "Ref": "AWS::AccountId"
-       },
-       ":",
+       "arn:aws:execute-api:us-east-1:575152933064:",
        {
         "Ref": "LearningPathAIApiE567CA2F"
        },
@@ -2741,6 +2795,9 @@
       ]
      ]
     }
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIApi/Default/learning-plan/POST/ApiPermission.Test.LearningPathAiStackLearningPathAIApiADE4CC95.POST..learning-plan"
    }
   },
   "LearningPathAIApilearningplanPOST11CF2F06": {
@@ -2758,11 +2815,7 @@
       "Fn::Join": [
        "",
        [
-        "arn:",
-        {
-         "Ref": "AWS::Partition"
-        },
-        ":apigateway:us-east-1:lambda:path/2015-03-31/functions/",
+        "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/",
         {
          "Fn::GetAtt": [
           "AiPlannerRealFunctionC11F7DCB",
@@ -2786,6 +2839,9 @@
     "RestApiId": {
      "Ref": "LearningPathAIApiE567CA2F"
     }
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIApi/Default/learning-plan/POST/Resource"
    }
   },
   "LearningPathAIApidashboard044F18FC": {
@@ -2801,6 +2857,9 @@
     "RestApiId": {
      "Ref": "LearningPathAIApiE567CA2F"
     }
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIApi/Default/dashboard/Resource"
    }
   },
   "LearningPathAIApidashboardOPTIONSE2136030": {
@@ -2864,6 +2923,9 @@
     "RestApiId": {
      "Ref": "LearningPathAIApiE567CA2F"
     }
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIApi/Default/dashboard/OPTIONS/Resource"
    }
   },
   "LearningPathAIApidashboardGETApiPermissionLearningPathAiStackLearningPathAIApiADE4CC95GETdashboard3AE150F3": {
@@ -2881,15 +2943,7 @@
      "Fn::Join": [
       "",
       [
-       "arn:",
-       {
-        "Ref": "AWS::Partition"
-       },
-       ":execute-api:us-east-1:",
-       {
-        "Ref": "AWS::AccountId"
-       },
-       ":",
+       "arn:aws:execute-api:us-east-1:575152933064:",
        {
         "Ref": "LearningPathAIApiE567CA2F"
        },
@@ -2901,6 +2955,9 @@
       ]
      ]
     }
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIApi/Default/dashboard/GET/ApiPermission.LearningPathAiStackLearningPathAIApiADE4CC95.GET..dashboard"
    }
   },
   "LearningPathAIApidashboardGETApiPermissionTestLearningPathAiStackLearningPathAIApiADE4CC95GETdashboardDC185B35": {
@@ -2918,15 +2975,7 @@
      "Fn::Join": [
       "",
       [
-       "arn:",
-       {
-        "Ref": "AWS::Partition"
-       },
-       ":execute-api:us-east-1:",
-       {
-        "Ref": "AWS::AccountId"
-       },
-       ":",
+       "arn:aws:execute-api:us-east-1:575152933064:",
        {
         "Ref": "LearningPathAIApiE567CA2F"
        },
@@ -2934,6 +2983,9 @@
       ]
      ]
     }
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIApi/Default/dashboard/GET/ApiPermission.Test.LearningPathAiStackLearningPathAIApiADE4CC95.GET..dashboard"
    }
   },
   "LearningPathAIApidashboardGETB2712D61": {
@@ -2951,11 +3003,7 @@
       "Fn::Join": [
        "",
        [
-        "arn:",
-        {
-         "Ref": "AWS::Partition"
-        },
-        ":apigateway:us-east-1:lambda:path/2015-03-31/functions/",
+        "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/",
         {
          "Fn::GetAtt": [
           "DashboardApiRealFunction1A5327D4",
@@ -2973,6 +3021,9 @@
     "RestApiId": {
      "Ref": "LearningPathAIApiE567CA2F"
     }
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIApi/Default/dashboard/GET/Resource"
    }
   },
   "LearningPathAIApiprogressB15D43E5": {
@@ -2988,6 +3039,9 @@
     "RestApiId": {
      "Ref": "LearningPathAIApiE567CA2F"
     }
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIApi/Default/progress/Resource"
    }
   },
   "LearningPathAIApiprogressOPTIONS8FD3DDCE": {
@@ -3051,6 +3105,9 @@
     "RestApiId": {
      "Ref": "LearningPathAIApiE567CA2F"
     }
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIApi/Default/progress/OPTIONS/Resource"
    }
   },
   "LearningPathAIApiprogressidBDC57A84": {
@@ -3063,6 +3120,9 @@
     "RestApiId": {
      "Ref": "LearningPathAIApiE567CA2F"
     }
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIApi/Default/progress/{id}/Resource"
    }
   },
   "LearningPathAIApiprogressidOPTIONSD75B0EAD": {
@@ -3126,6 +3186,9 @@
     "RestApiId": {
      "Ref": "LearningPathAIApiE567CA2F"
     }
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIApi/Default/progress/{id}/OPTIONS/Resource"
    }
   },
   "LearningPathAIApiprogressidPUTApiPermissionLearningPathAiStackLearningPathAIApiADE4CC95PUTprogressid0F7ECEF2": {
@@ -3143,15 +3206,7 @@
      "Fn::Join": [
       "",
       [
-       "arn:",
-       {
-        "Ref": "AWS::Partition"
-       },
-       ":execute-api:us-east-1:",
-       {
-        "Ref": "AWS::AccountId"
-       },
-       ":",
+       "arn:aws:execute-api:us-east-1:575152933064:",
        {
         "Ref": "LearningPathAIApiE567CA2F"
        },
@@ -3163,6 +3218,9 @@
       ]
      ]
     }
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIApi/Default/progress/{id}/PUT/ApiPermission.LearningPathAiStackLearningPathAIApiADE4CC95.PUT..progress.{id}"
    }
   },
   "LearningPathAIApiprogressidPUTApiPermissionTestLearningPathAiStackLearningPathAIApiADE4CC95PUTprogressid512BDE3D": {
@@ -3180,15 +3238,7 @@
      "Fn::Join": [
       "",
       [
-       "arn:",
-       {
-        "Ref": "AWS::Partition"
-       },
-       ":execute-api:us-east-1:",
-       {
-        "Ref": "AWS::AccountId"
-       },
-       ":",
+       "arn:aws:execute-api:us-east-1:575152933064:",
        {
         "Ref": "LearningPathAIApiE567CA2F"
        },
@@ -3196,6 +3246,9 @@
       ]
      ]
     }
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIApi/Default/progress/{id}/PUT/ApiPermission.Test.LearningPathAiStackLearningPathAIApiADE4CC95.PUT..progress.{id}"
    }
   },
   "LearningPathAIApiprogressidPUT48080213": {
@@ -3213,11 +3266,7 @@
       "Fn::Join": [
        "",
        [
-        "arn:",
-        {
-         "Ref": "AWS::Partition"
-        },
-        ":apigateway:us-east-1:lambda:path/2015-03-31/functions/",
+        "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/",
         {
          "Fn::GetAtt": [
           "ProgressTrackerRealFunctionFEC4365F",
@@ -3241,6 +3290,9 @@
     "RestApiId": {
      "Ref": "LearningPathAIApiE567CA2F"
     }
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIApi/Default/progress/{id}/PUT/Resource"
    }
   },
   "LearningPathAIApiprogressidPATCHApiPermissionLearningPathAiStackLearningPathAIApiADE4CC95PATCHprogressid7E77E0C3": {
@@ -3258,15 +3310,7 @@
      "Fn::Join": [
       "",
       [
-       "arn:",
-       {
-        "Ref": "AWS::Partition"
-       },
-       ":execute-api:us-east-1:",
-       {
-        "Ref": "AWS::AccountId"
-       },
-       ":",
+       "arn:aws:execute-api:us-east-1:575152933064:",
        {
         "Ref": "LearningPathAIApiE567CA2F"
        },
@@ -3278,6 +3322,9 @@
       ]
      ]
     }
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIApi/Default/progress/{id}/PATCH/ApiPermission.LearningPathAiStackLearningPathAIApiADE4CC95.PATCH..progress.{id}"
    }
   },
   "LearningPathAIApiprogressidPATCHApiPermissionTestLearningPathAiStackLearningPathAIApiADE4CC95PATCHprogressid4F174456": {
@@ -3295,15 +3342,7 @@
      "Fn::Join": [
       "",
       [
-       "arn:",
-       {
-        "Ref": "AWS::Partition"
-       },
-       ":execute-api:us-east-1:",
-       {
-        "Ref": "AWS::AccountId"
-       },
-       ":",
+       "arn:aws:execute-api:us-east-1:575152933064:",
        {
         "Ref": "LearningPathAIApiE567CA2F"
        },
@@ -3311,6 +3350,9 @@
       ]
      ]
     }
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIApi/Default/progress/{id}/PATCH/ApiPermission.Test.LearningPathAiStackLearningPathAIApiADE4CC95.PATCH..progress.{id}"
    }
   },
   "LearningPathAIApiprogressidPATCH527C677B": {
@@ -3328,11 +3370,7 @@
       "Fn::Join": [
        "",
        [
-        "arn:",
-        {
-         "Ref": "AWS::Partition"
-        },
-        ":apigateway:us-east-1:lambda:path/2015-03-31/functions/",
+        "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/",
         {
          "Fn::GetAtt": [
           "ProgressTrackerRealFunctionFEC4365F",
@@ -3356,6 +3394,9 @@
     "RestApiId": {
      "Ref": "LearningPathAIApiE567CA2F"
     }
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIApi/Default/progress/{id}/PATCH/Resource"
    }
   },
   "LearningPathAIApisearch5747CAAC": {
@@ -3371,6 +3412,9 @@
     "RestApiId": {
      "Ref": "LearningPathAIApiE567CA2F"
     }
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIApi/Default/search/Resource"
    }
   },
   "LearningPathAIApisearchOPTIONSD8D84598": {
@@ -3434,6 +3478,9 @@
     "RestApiId": {
      "Ref": "LearningPathAIApiE567CA2F"
     }
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIApi/Default/search/OPTIONS/Resource"
    }
   },
   "LearningPathAIApisearchGETApiPermissionLearningPathAiStackLearningPathAIApiADE4CC95GETsearch4D85FA0B": {
@@ -3451,15 +3498,7 @@
      "Fn::Join": [
       "",
       [
-       "arn:",
-       {
-        "Ref": "AWS::Partition"
-       },
-       ":execute-api:us-east-1:",
-       {
-        "Ref": "AWS::AccountId"
-       },
-       ":",
+       "arn:aws:execute-api:us-east-1:575152933064:",
        {
         "Ref": "LearningPathAIApiE567CA2F"
        },
@@ -3471,6 +3510,9 @@
       ]
      ]
     }
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIApi/Default/search/GET/ApiPermission.LearningPathAiStackLearningPathAIApiADE4CC95.GET..search"
    }
   },
   "LearningPathAIApisearchGETApiPermissionTestLearningPathAiStackLearningPathAIApiADE4CC95GETsearch9E6341F9": {
@@ -3488,15 +3530,7 @@
      "Fn::Join": [
       "",
       [
-       "arn:",
-       {
-        "Ref": "AWS::Partition"
-       },
-       ":execute-api:us-east-1:",
-       {
-        "Ref": "AWS::AccountId"
-       },
-       ":",
+       "arn:aws:execute-api:us-east-1:575152933064:",
        {
         "Ref": "LearningPathAIApiE567CA2F"
        },
@@ -3504,6 +3538,9 @@
       ]
      ]
     }
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIApi/Default/search/GET/ApiPermission.Test.LearningPathAiStackLearningPathAIApiADE4CC95.GET..search"
    }
   },
   "LearningPathAIApisearchGET042FEF93": {
@@ -3521,11 +3558,7 @@
       "Fn::Join": [
        "",
        [
-        "arn:",
-        {
-         "Ref": "AWS::Partition"
-        },
-        ":apigateway:us-east-1:lambda:path/2015-03-31/functions/",
+        "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/",
         {
          "Fn::GetAtt": [
           "SearchServiceRealFunction6F9B8AC1",
@@ -3543,6 +3576,9 @@
     "RestApiId": {
      "Ref": "LearningPathAIApiE567CA2F"
     }
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIApi/Default/search/GET/Resource"
    }
   },
   "Default5xxGatewayResponse": {
@@ -3580,6 +3616,9 @@
     "RestApiId": {
      "Ref": "LearningPathAIApiE567CA2F"
     }
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/Default5xxGatewayResponse"
    }
   },
   "UnauthorizedGatewayResponse": {
@@ -3618,6 +3657,9 @@
      "Ref": "LearningPathAIApiE567CA2F"
     },
     "StatusCode": "401"
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/UnauthorizedGatewayResponse"
    }
   },
   "LearningPathAICognitoAuthorizer0A9298B6": {
@@ -3638,6 +3680,9 @@
      "Ref": "LearningPathAIApiE567CA2F"
     },
     "Type": "COGNITO_USER_POOLS"
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAICognitoAuthorizer/Resource"
    }
   },
   "ContentTypeValidatorDDE6A5BD": {
@@ -3649,6 +3694,9 @@
     },
     "ValidateRequestBody": false,
     "ValidateRequestParameters": true
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/ContentTypeValidator/Resource"
    }
   },
   "LearningPathAIWebACL": {
@@ -3720,6 +3768,9 @@
      "MetricName": "LearningPathAI-WebACL",
      "SampledRequestsEnabled": true
     }
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIWebACL"
    }
   },
   "WafLogsF9F75746": {
@@ -3729,28 +3780,16 @@
     "RetentionInDays": 30
    },
    "UpdateReplacePolicy": "Delete",
-   "DeletionPolicy": "Delete"
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/WafLogs/Resource"
+   }
   },
   "WafLoggingConfiguration": {
    "Type": "AWS::WAFv2::LoggingConfiguration",
    "Properties": {
     "LogDestinationConfigs": [
-     {
-      "Fn::Join": [
-       "",
-       [
-        "arn:",
-        {
-         "Ref": "AWS::Partition"
-        },
-        ":logs:us-east-1:",
-        {
-         "Ref": "AWS::AccountId"
-        },
-        ":log-group:aws-waf-logs-learningpath-ai"
-       ]
-      ]
-     }
+     "arn:aws:logs:us-east-1:575152933064:log-group:aws-waf-logs-learningpath-ai"
     ],
     "ResourceArn": {
      "Fn::GetAtt": [
@@ -3761,19 +3800,27 @@
    },
    "DependsOn": [
     "WafLogsF9F75746"
-   ]
+   ],
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/WafLoggingConfiguration"
+   }
   },
   "LearningPathAIWebACLAssociation": {
    "Type": "AWS::WAFv2::WebACLAssociation",
    "Properties": {
     "ResourceArn": {
-     "Fn::Sub": [
-      "arn:aws:apigateway:${AWS::Region}::/restapis/${ApiId}/stages/prod",
-      {
-       "ApiId": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:aws:apigateway:us-east-1::/restapis/",
+       {
         "Ref": "LearningPathAIApiE567CA2F"
+       },
+       "/stages/",
+       {
+        "Ref": "LearningPathAIApiDeploymentStageprodA20D153B"
        }
-      }
+      ]
      ]
     },
     "WebACLArn": {
@@ -3782,6 +3829,9 @@
       "Arn"
      ]
     }
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIWebACLAssociation"
    }
   },
   "LearningPathAIUsagePlanC7AFC121": {
@@ -3804,6 +3854,9 @@
      "RateLimit": 1.67
     },
     "UsagePlanName": "LearningPathAI-UsagePlan"
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIUsagePlan/Resource"
    }
   },
   "ResourceManagerLogGroup278CE3FB": {
@@ -3813,7 +3866,10 @@
     "RetentionInDays": 30
    },
    "UpdateReplacePolicy": "Delete",
-   "DeletionPolicy": "Delete"
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/ResourceManagerLogGroup/Resource"
+   }
   },
   "AiAnalyzerLogGroupAD76438E": {
    "Type": "AWS::Logs::LogGroup",
@@ -3822,7 +3878,10 @@
     "RetentionInDays": 30
    },
    "UpdateReplacePolicy": "Delete",
-   "DeletionPolicy": "Delete"
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/AiAnalyzerLogGroup/Resource"
+   }
   },
   "CareerGoalManagerLogGroupB2C368FE": {
    "Type": "AWS::Logs::LogGroup",
@@ -3831,7 +3890,10 @@
     "RetentionInDays": 30
    },
    "UpdateReplacePolicy": "Delete",
-   "DeletionPolicy": "Delete"
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/CareerGoalManagerLogGroup/Resource"
+   }
   },
   "AiPlannerLogGroup65C9AF66": {
    "Type": "AWS::Logs::LogGroup",
@@ -3840,7 +3902,10 @@
     "RetentionInDays": 30
    },
    "UpdateReplacePolicy": "Delete",
-   "DeletionPolicy": "Delete"
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/AiPlannerLogGroup/Resource"
+   }
   },
   "DashboardApiLogGroup8A824421": {
    "Type": "AWS::Logs::LogGroup",
@@ -3849,7 +3914,10 @@
     "RetentionInDays": 30
    },
    "UpdateReplacePolicy": "Delete",
-   "DeletionPolicy": "Delete"
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/DashboardApiLogGroup/Resource"
+   }
   },
   "ProgressTrackerLogGroup19BB3EE2": {
    "Type": "AWS::Logs::LogGroup",
@@ -3858,7 +3926,10 @@
     "RetentionInDays": 30
    },
    "UpdateReplacePolicy": "Delete",
-   "DeletionPolicy": "Delete"
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/ProgressTrackerLogGroup/Resource"
+   }
   },
   "SearchServiceLogGroup2B9A3956": {
    "Type": "AWS::Logs::LogGroup",
@@ -3867,7 +3938,10 @@
     "RetentionInDays": 30
    },
    "UpdateReplacePolicy": "Delete",
-   "DeletionPolicy": "Delete"
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/SearchServiceLogGroup/Resource"
+   }
   },
   "LearningPathAIDashboard0D6E42C9": {
    "Type": "AWS::CloudWatch::Dashboard",
@@ -4009,6 +4083,9 @@
      ]
     },
     "DashboardName": "LearningPathAI-Dashboard"
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIDashboard/Resource"
    }
   },
   "LearningPathAIAlertsTopic2734107E": {
@@ -4016,6 +4093,9 @@
    "Properties": {
     "DisplayName": "LearningPath AI Alerts",
     "TopicName": "LearningPathAI-Alerts"
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIAlertsTopic/Resource"
    }
   },
   "LearningPathAIAlertsTopicTokenSubscription116F8433A": {
@@ -4028,6 +4108,9 @@
     "TopicArn": {
      "Ref": "LearningPathAIAlertsTopic2734107E"
     }
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/LearningPathAIAlertsTopic/TokenSubscription:1/Resource"
    }
   },
   "ResourceManagerErrorRateAlarm5B80D0B0": {
@@ -4093,6 +4176,9 @@
     ],
     "Threshold": 5,
     "TreatMissingData": "notBreaching"
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/ResourceManagerErrorRateAlarm/Resource"
    }
   },
   "AiAnalyzerErrorRateAlarmC7D0A195": {
@@ -4158,6 +4244,9 @@
     ],
     "Threshold": 5,
     "TreatMissingData": "notBreaching"
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/AiAnalyzerErrorRateAlarm/Resource"
    }
   },
   "CareerGoalManagerErrorRateAlarm1E1FAEDE": {
@@ -4223,6 +4312,9 @@
     ],
     "Threshold": 5,
     "TreatMissingData": "notBreaching"
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/CareerGoalManagerErrorRateAlarm/Resource"
    }
   },
   "AiPlannerErrorRateAlarm1619C275": {
@@ -4288,6 +4380,9 @@
     ],
     "Threshold": 5,
     "TreatMissingData": "notBreaching"
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/AiPlannerErrorRateAlarm/Resource"
    }
   },
   "DashboardApiErrorRateAlarmE1338438": {
@@ -4353,6 +4448,9 @@
     ],
     "Threshold": 5,
     "TreatMissingData": "notBreaching"
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/DashboardApiErrorRateAlarm/Resource"
    }
   },
   "ProgressTrackerErrorRateAlarmF7C8909A": {
@@ -4418,6 +4516,9 @@
     ],
     "Threshold": 5,
     "TreatMissingData": "notBreaching"
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/ProgressTrackerErrorRateAlarm/Resource"
    }
   },
   "SearchServiceErrorRateAlarmB8FBE919": {
@@ -4483,6 +4584,9 @@
     ],
     "Threshold": 5,
     "TreatMissingData": "notBreaching"
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/SearchServiceErrorRateAlarm/Resource"
    }
   },
   "Api5xxAlarm31F257DC": {
@@ -4514,6 +4618,9 @@
     "Statistic": "Sum",
     "Threshold": 0,
     "TreatMissingData": "notBreaching"
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/Api5xxAlarm/Resource"
    }
   },
   "ApiLatencyP95Alarm252CC302": {
@@ -4545,6 +4652,9 @@
     "Period": 300,
     "Threshold": 3000,
     "TreatMissingData": "notBreaching"
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/ApiLatencyP95Alarm/Resource"
    }
   },
   "AsyncFailureQueueAlarmA7D11D05": {
@@ -4576,6 +4686,493 @@
     "Statistic": "Maximum",
     "Threshold": 0,
     "TreatMissingData": "notBreaching"
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/AsyncFailureQueueAlarm/Resource"
+   }
+  },
+  "FrontendReleaseBucketAF1E9E30": {
+   "Type": "AWS::S3::Bucket",
+   "Properties": {
+    "BucketEncryption": {
+     "ServerSideEncryptionConfiguration": [
+      {
+       "ServerSideEncryptionByDefault": {
+        "SSEAlgorithm": "AES256"
+       }
+      }
+     ]
+    },
+    "PublicAccessBlockConfiguration": {
+     "BlockPublicAcls": true,
+     "BlockPublicPolicy": true,
+     "IgnorePublicAcls": true,
+     "RestrictPublicBuckets": true
+    },
+    "Tags": [
+     {
+      "Key": "aws-cdk:auto-delete-objects",
+      "Value": "true"
+     },
+     {
+      "Key": "aws-cdk:cr-owned:site/:87ba4e5d",
+      "Value": "true"
+     }
+    ]
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/FrontendReleaseBucket/Resource"
+   }
+  },
+  "FrontendReleaseBucketPolicy1AFDA559": {
+   "Type": "AWS::S3::BucketPolicy",
+   "Properties": {
+    "Bucket": {
+     "Ref": "FrontendReleaseBucketAF1E9E30"
+    },
+    "PolicyDocument": {
+     "Statement": [
+      {
+       "Action": "s3:*",
+       "Condition": {
+        "Bool": {
+         "aws:SecureTransport": "false"
+        }
+       },
+       "Effect": "Deny",
+       "Principal": {
+        "AWS": "*"
+       },
+       "Resource": [
+        {
+         "Fn::GetAtt": [
+          "FrontendReleaseBucketAF1E9E30",
+          "Arn"
+         ]
+        },
+        {
+         "Fn::Join": [
+          "",
+          [
+           {
+            "Fn::GetAtt": [
+             "FrontendReleaseBucketAF1E9E30",
+             "Arn"
+            ]
+           },
+           "/*"
+          ]
+         ]
+        }
+       ]
+      },
+      {
+       "Action": [
+        "s3:DeleteObject*",
+        "s3:GetBucket*",
+        "s3:List*",
+        "s3:PutBucketPolicy"
+       ],
+       "Effect": "Allow",
+       "Principal": {
+        "AWS": {
+         "Fn::GetAtt": [
+          "CustomS3AutoDeleteObjectsCustomResourceProviderRole3B1BD092",
+          "Arn"
+         ]
+        }
+       },
+       "Resource": [
+        {
+         "Fn::GetAtt": [
+          "FrontendReleaseBucketAF1E9E30",
+          "Arn"
+         ]
+        },
+        {
+         "Fn::Join": [
+          "",
+          [
+           {
+            "Fn::GetAtt": [
+             "FrontendReleaseBucketAF1E9E30",
+             "Arn"
+            ]
+           },
+           "/*"
+          ]
+         ]
+        }
+       ]
+      },
+      {
+       "Action": "s3:ListBucket",
+       "Condition": {
+        "StringEquals": {
+         "aws:SourceAccount": "575152933064",
+         "aws:SourceArn": {
+          "Fn::Join": [
+           "",
+           [
+            "arn%3Aaws%3Aamplify%3Aus-east-1%3A575152933064%3Aapps%2F",
+            {
+             "Fn::GetAtt": [
+              "LearningPathAIFrontend",
+              "AppId"
+             ]
+            },
+            "%2Fbranches%2Fmain"
+           ]
+          ]
+         }
+        }
+       },
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "amplify.amazonaws.com"
+       },
+       "Resource": {
+        "Fn::GetAtt": [
+         "FrontendReleaseBucketAF1E9E30",
+         "Arn"
+        ]
+       },
+       "Sid": "AllowAmplifyToListSite"
+      },
+      {
+       "Action": "s3:GetObject",
+       "Condition": {
+        "StringEquals": {
+         "aws:SourceAccount": "575152933064",
+         "aws:SourceArn": {
+          "Fn::Join": [
+           "",
+           [
+            "arn%3Aaws%3Aamplify%3Aus-east-1%3A575152933064%3Aapps%2F",
+            {
+             "Fn::GetAtt": [
+              "LearningPathAIFrontend",
+              "AppId"
+             ]
+            },
+            "%2Fbranches%2Fmain"
+           ]
+          ]
+         }
+        }
+       },
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "amplify.amazonaws.com"
+       },
+       "Resource": {
+        "Fn::Join": [
+         "",
+         [
+          {
+           "Fn::GetAtt": [
+            "FrontendReleaseBucketAF1E9E30",
+            "Arn"
+           ]
+          },
+          "/site/*"
+         ]
+        ]
+       },
+       "Sid": "AllowAmplifyToReadSite"
+      }
+     ],
+     "Version": "2012-10-17"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/FrontendReleaseBucket/Policy/Resource"
+   }
+  },
+  "FrontendReleaseBucketAutoDeleteObjectsCustomResourceB884AFC8": {
+   "Type": "Custom::S3AutoDeleteObjects",
+   "Properties": {
+    "ServiceToken": {
+     "Fn::GetAtt": [
+      "CustomS3AutoDeleteObjectsCustomResourceProviderHandler9D90184F",
+      "Arn"
+     ]
+    },
+    "BucketName": {
+     "Ref": "FrontendReleaseBucketAF1E9E30"
+    }
+   },
+   "DependsOn": [
+    "FrontendReleaseBucketPolicy1AFDA559"
+   ],
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/FrontendReleaseBucket/AutoDeleteObjectsCustomResource/Default"
+   }
+  },
+  "CustomS3AutoDeleteObjectsCustomResourceProviderRole3B1BD092": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "AssumeRolePolicyDocument": {
+     "Version": "2012-10-17",
+     "Statement": [
+      {
+       "Action": "sts:AssumeRole",
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "lambda.amazonaws.com"
+       }
+      }
+     ]
+    },
+    "ManagedPolicyArns": [
+     {
+      "Fn::Sub": "arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/Custom::S3AutoDeleteObjectsCustomResourceProvider/Role"
+   }
+  },
+  "CustomS3AutoDeleteObjectsCustomResourceProviderHandler9D90184F": {
+   "Type": "AWS::Lambda::Function",
+   "Properties": {
+    "Code": {
+     "S3Bucket": "cdk-hnb659fds-assets-575152933064-us-east-1",
+     "S3Key": "6dba3da2af96b69a187d689b326e5272b9abc8671c0427845a8bed243e02877d.zip"
+    },
+    "Timeout": 900,
+    "MemorySize": 128,
+    "Handler": "index.handler",
+    "Role": {
+     "Fn::GetAtt": [
+      "CustomS3AutoDeleteObjectsCustomResourceProviderRole3B1BD092",
+      "Arn"
+     ]
+    },
+    "Runtime": "nodejs24.x",
+    "Description": {
+     "Fn::Join": [
+      "",
+      [
+       "Lambda function for auto-deleting objects in ",
+       {
+        "Ref": "FrontendReleaseBucketAF1E9E30"
+       },
+       " S3 bucket."
+      ]
+     ]
+    }
+   },
+   "DependsOn": [
+    "CustomS3AutoDeleteObjectsCustomResourceProviderRole3B1BD092"
+   ],
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/Custom::S3AutoDeleteObjectsCustomResourceProvider/Handler",
+    "aws:asset:path": "asset.6dba3da2af96b69a187d689b326e5272b9abc8671c0427845a8bed243e02877d",
+    "aws:asset:property": "Code"
+   }
+  },
+  "FrontendReleaseUploadAwsCliLayerE3593416": {
+   "Type": "AWS::Lambda::LayerVersion",
+   "Properties": {
+    "Content": {
+     "S3Bucket": "cdk-hnb659fds-assets-575152933064-us-east-1",
+     "S3Key": "fa8e14e761e0a29058a42409f160eea065c3dd13909951db47e4a0f1c44f01aa.zip"
+    },
+    "Description": "/opt/awscli/aws"
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/FrontendReleaseUpload/AwsCliLayer/Resource",
+    "aws:asset:path": "asset.fa8e14e761e0a29058a42409f160eea065c3dd13909951db47e4a0f1c44f01aa.zip",
+    "aws:asset:is-bundled": false,
+    "aws:asset:property": "Content"
+   }
+  },
+  "FrontendReleaseUploadCustomResourceC62F6D4B": {
+   "Type": "Custom::CDKBucketDeployment",
+   "Properties": {
+    "ServiceToken": {
+     "Fn::GetAtt": [
+      "CustomCDKBucketDeployment8693BB64968944B69AAFB0CC9EB8756C81C01536",
+      "Arn"
+     ]
+    },
+    "SourceBucketNames": [
+     "cdk-hnb659fds-assets-575152933064-us-east-1"
+    ],
+    "SourceObjectKeys": [
+     "270307334dddcdba0567acd71a7b333157e34ed463706eeaba86ee77809af6ff.zip"
+    ],
+    "DestinationBucketName": {
+     "Ref": "FrontendReleaseBucketAF1E9E30"
+    },
+    "DestinationBucketKeyPrefix": "site/",
+    "WaitForDistributionInvalidation": true,
+    "Prune": true,
+    "OutputObjectKeys": true
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/FrontendReleaseUpload/CustomResource/Default"
+   }
+  },
+  "CustomCDKBucketDeployment8693BB64968944B69AAFB0CC9EB8756CServiceRole89A01265": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "AssumeRolePolicyDocument": {
+     "Statement": [
+      {
+       "Action": "sts:AssumeRole",
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "lambda.amazonaws.com"
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "ManagedPolicyArns": [
+     {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+       ]
+      ]
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/Custom::CDKBucketDeployment8693BB64968944B69AAFB0CC9EB8756C/ServiceRole/Resource"
+   }
+  },
+  "CustomCDKBucketDeployment8693BB64968944B69AAFB0CC9EB8756CServiceRoleDefaultPolicy88902FDF": {
+   "Type": "AWS::IAM::Policy",
+   "Properties": {
+    "PolicyDocument": {
+     "Statement": [
+      {
+       "Action": [
+        "s3:GetBucket*",
+        "s3:GetObject*",
+        "s3:List*"
+       ],
+       "Effect": "Allow",
+       "Resource": [
+        "arn:aws:s3:::cdk-hnb659fds-assets-575152933064-us-east-1",
+        "arn:aws:s3:::cdk-hnb659fds-assets-575152933064-us-east-1/*"
+       ]
+      },
+      {
+       "Action": [
+        "s3:Abort*",
+        "s3:DeleteObject*",
+        "s3:GetBucket*",
+        "s3:GetObject*",
+        "s3:List*",
+        "s3:PutObject",
+        "s3:PutObjectLegalHold",
+        "s3:PutObjectRetention",
+        "s3:PutObjectTagging",
+        "s3:PutObjectVersionTagging"
+       ],
+       "Effect": "Allow",
+       "Resource": [
+        {
+         "Fn::GetAtt": [
+          "FrontendReleaseBucketAF1E9E30",
+          "Arn"
+         ]
+        },
+        {
+         "Fn::Join": [
+          "",
+          [
+           {
+            "Fn::GetAtt": [
+             "FrontendReleaseBucketAF1E9E30",
+             "Arn"
+            ]
+           },
+           "/*"
+          ]
+         ]
+        }
+       ]
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "PolicyName": "CustomCDKBucketDeployment8693BB64968944B69AAFB0CC9EB8756CServiceRoleDefaultPolicy88902FDF",
+    "Roles": [
+     {
+      "Ref": "CustomCDKBucketDeployment8693BB64968944B69AAFB0CC9EB8756CServiceRole89A01265"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/Custom::CDKBucketDeployment8693BB64968944B69AAFB0CC9EB8756C/ServiceRole/DefaultPolicy/Resource"
+   }
+  },
+  "CustomCDKBucketDeployment8693BB64968944B69AAFB0CC9EB8756C81C01536": {
+   "Type": "AWS::Lambda::Function",
+   "Properties": {
+    "Architectures": [
+     "arm64"
+    ],
+    "Code": {
+     "S3Bucket": "cdk-hnb659fds-assets-575152933064-us-east-1",
+     "S3Key": "a12efc822af4855efaddc35cac5d42dfa7a132ded579c17dbca95a4a89d0db43.zip"
+    },
+    "Environment": {
+     "Variables": {
+      "AWS_CA_BUNDLE": "/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem"
+     }
+    },
+    "Handler": "index.handler",
+    "Layers": [
+     {
+      "Ref": "FrontendReleaseUploadAwsCliLayerE3593416"
+     }
+    ],
+    "MemorySize": 1024,
+    "Role": {
+     "Fn::GetAtt": [
+      "CustomCDKBucketDeployment8693BB64968944B69AAFB0CC9EB8756CServiceRole89A01265",
+      "Arn"
+     ]
+    },
+    "Runtime": "python3.13",
+    "Timeout": 900
+   },
+   "DependsOn": [
+    "CustomCDKBucketDeployment8693BB64968944B69AAFB0CC9EB8756CServiceRoleDefaultPolicy88902FDF",
+    "CustomCDKBucketDeployment8693BB64968944B69AAFB0CC9EB8756CServiceRole89A01265"
+   ],
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/Custom::CDKBucketDeployment8693BB64968944B69AAFB0CC9EB8756C/Resource",
+    "aws:asset:path": "asset.a12efc822af4855efaddc35cac5d42dfa7a132ded579c17dbca95a4a89d0db43",
+    "aws:asset:is-bundled": false,
+    "aws:asset:property": "Code"
+   }
+  },
+  "CDKMetadata": {
+   "Type": "AWS::CDK::Metadata",
+   "Properties": {
+    "Analytics": "v2:deflate64:H4sIAAAAAAAA/5VUTY/TMBD9LfScNbArBOKWbWGFtGhD94MDQivHmabeOp6sP1pKlP/O2E6agPbCpX7zxh6/zjznnJ2//8DevOIHeyaq3ZmSJetuHRe7jKjHjjetkpsj65YbnbdtRsul4Vps+0xgraVD1t1bMAWiCskTHsFSSdBunhqYMVxhw6Web0hMn1VHzRusSNAdLxWELRH0meQN69aYuLgWqKQ4hjChPlO8KSvOus9eCycx3nDCn/Yk4Yve4w6WqDeyDtkXyQJMI60dClzzI5gHMDG+lbpW4PBUts/sBbXMWnCW5WHJKmgVHhsqzC692IFbnYiwm3WJveQWsgRjiyP60S0a+UvqxcfFfDxhLnQypuxQNfcOV0Bi4KZ8AuHsov851Js6M4//o3Y6QJ5wEGSH0n0GoVeWhuCHIfgwF/tM1DcPPnIJxN9JxCykGWFNB66xvjLoo7lG3Ge8lTVdeeBkvjVYl7cyXjTBXAj05KSppYGdRaS5jkoSoKPojYDY7K/gtliF5IDG7HDJCV8lEUS1qOngMtl+NKul1m/RyN9goqYpWsOzJ7EPXMmKOzSp8D/cvSVlheLDAxiCPjvwzf48vrrvUObL66E3NVkuedMbPro67SC/oZA8+VAo9NWBO7Fl3YrbbYncxD87BbnipomSA6DZ0cC7O2yliA8tgltfWmFkO940j/t+aln0emgyyQv7brxrfZxGwQ1vyJb077112Lzc5b9ShcG9rMDEMaVX/KjCu3skdwolWX6w9A2JT7HPiiM1XL++YG/f0WfsyUp5ZsgUsgG2TusfIVIWveMEAAA="
+   },
+   "Metadata": {
+    "aws:cdk:path": "LearningPathAiStack/CDKMetadata/Default"
    }
   }
  },
@@ -4600,6 +5197,11 @@
       "/"
      ]
     ]
+   }
+  },
+  "FrontendReleaseBucketName": {
+   "Value": {
+    "Ref": "FrontendReleaseBucketAF1E9E30"
    }
   },
   "ApiGatewayUrl": {

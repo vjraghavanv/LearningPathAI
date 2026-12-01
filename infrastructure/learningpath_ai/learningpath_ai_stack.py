@@ -39,6 +39,8 @@ from aws_cdk import (
     aws_lambda_destinations as destinations,
     aws_sns_subscriptions as sns_subs,
     aws_sqs as sqs,
+    aws_s3 as s3,
+    aws_s3_deployment as s3deploy,
 )
 from constructs import Construct
 
@@ -224,6 +226,11 @@ class LearningPathAiStack(cdk.Stack):
         # 7. CloudWatch Alarms + SNS
         # ------------------------------------------------------------------ #
         self._create_alarms()
+
+        # ------------------------------------------------------------------ #
+        # 8b. Frontend release: built site -> private S3 bucket -> Amplify
+        # ------------------------------------------------------------------ #
+        self.site_bucket = self._create_frontend_release()
 
         # ------------------------------------------------------------------ #
         # 9. Stack outputs
@@ -889,14 +896,14 @@ class LearningPathAiStack(cdk.Stack):
         )
         waf_logging.node.add_dependency(waf_logs)
 
-        # Associate WAF with the API Gateway stage
+        # Associate WAF with the API Gateway stage. Using the stage's own ARN
+        # makes CloudFormation create the stage first; the former hand-built
+        # ARN had no dependency, so the association raced the stage and
+        # failed with "resource doesn't exist" on a fresh deploy.
         wafv2.CfnWebACLAssociation(
             self,
             "LearningPathAIWebACLAssociation",
-            resource_arn=cdk.Fn.sub(
-                "arn:aws:apigateway:${AWS::Region}::/restapis/${ApiId}/stages/prod",
-                {"ApiId": api.rest_api_id},
-            ),
+            resource_arn=api.deployment_stage.stage_arn,
             web_acl_arn=web_acl.attr_arn,
         )
 
@@ -1300,6 +1307,14 @@ class LearningPathAiStack(cdk.Stack):
             "LearningPathAIFrontend",
             name="LearningPathAI-Frontend",
             description="LearningPath AI React + Vite frontend",
+            # Single-page app: serve index.html for client-side routes
+            custom_rules=[
+                amplify.CfnApp.CustomRuleProperty(
+                    source="</^[^.]+$|\\.(?!(css|gif|ico|jpg|js|png|txt|svg|woff|woff2|ttf|map|json|webp)$)([^.]+$)/>",
+                    target="/index.html",
+                    status="200",
+                )
+            ],
             # Build spec will be configured when the frontend source is connected.
             build_spec="\n".join(
                 [
@@ -1333,6 +1348,63 @@ class LearningPathAiStack(cdk.Stack):
         )
 
         return app, branch
+
+    # ---------------------------------------------------------------------- #
+    # Frontend release bucket (Amplify Hosting "deploy from Amazon S3")
+    # ---------------------------------------------------------------------- #
+    def _create_frontend_release(self) -> s3.Bucket:
+        """
+        Private, TLS-only bucket holding the built frontend under site/.
+        Only the Amplify `main` branch of this app may read it (bucket policy
+        from the Amplify Hosting user guide, "Creating a bucket policy to
+        deploy a static website from S3 using the AWS SDKs").
+        CDK uploads frontend/dist as an asset when it exists; a release is
+        then `aws amplify start-deployment --source-url s3://<bucket>/site/
+        --source-url-type BUCKET_PREFIX`.
+        """
+        bucket = s3.Bucket(
+            self,
+            "FrontendReleaseBucket",
+            block_public_access=s3.BlockPublicAccess.BLOCK_ALL,
+            encryption=s3.BucketEncryption.S3_MANAGED,
+            enforce_ssl=True,
+            versioned=False,
+            removal_policy=cdk.RemovalPolicy.DESTROY,
+            auto_delete_objects=True,
+        )
+        branch_arn_encoded = cdk.Fn.join("", [
+            "arn%3Aaws%3Aamplify%3A", self.region, "%3A", self.account,
+            "%3Aapps%2F", self.amplify_app.attr_app_id, "%2Fbranches%2Fmain",
+        ])
+        conditions = {"StringEquals": {"aws:SourceAccount": self.account, "aws:SourceArn": branch_arn_encoded}}
+        amplify_principal = iam.ServicePrincipal("amplify.amazonaws.com")
+        bucket.add_to_resource_policy(iam.PolicyStatement(
+            sid="AllowAmplifyToListSite",
+            principals=[amplify_principal],
+            actions=["s3:ListBucket"],
+            resources=[bucket.bucket_arn],
+            conditions=conditions,
+        ))
+        bucket.add_to_resource_policy(iam.PolicyStatement(
+            sid="AllowAmplifyToReadSite",
+            principals=[amplify_principal],
+            actions=["s3:GetObject"],
+            resources=[bucket.arn_for_objects("site/*")],
+            conditions=conditions,
+        ))
+
+        dist = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "frontend", "dist"))
+        if os.environ.get("CDK_BUNDLING_STACKS") != "" and os.path.isfile(os.path.join(dist, "index.html")):
+            s3deploy.BucketDeployment(
+                self,
+                "FrontendReleaseUpload",
+                sources=[s3deploy.Source.asset(dist)],
+                destination_bucket=bucket,
+                destination_key_prefix="site/",
+                prune=True,
+            )
+        cdk.CfnOutput(self, "FrontendReleaseBucketName", value=bucket.bucket_name)
+        return bucket
 
     # ---------------------------------------------------------------------- #
     # Stack outputs — subtask 1.9

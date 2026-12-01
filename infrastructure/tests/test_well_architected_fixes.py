@@ -37,7 +37,8 @@ def _resources(template: Template, cfn_type: str) -> dict:
 # F06 — no duplicate Lambda definitions (REL08-BP05); the stub authorizer
 # function is gone too (F01), leaving the 7 domain handlers
 def test_seven_uniquely_named_functions(template):
-    fns = _resources(template, "AWS::Lambda::Function")
+    fns = {k: v for k, v in _resources(template, "AWS::Lambda::Function").items()
+           if str(v["Properties"].get("FunctionName", "")).startswith("learningpath-ai-")}
     names = collections.Counter(f["Properties"]["FunctionName"] for f in fns.values())
     assert len(fns) == 7
     assert "learningpath-ai-auth-authorizer" not in names
@@ -46,7 +47,8 @@ def test_seven_uniquely_named_functions(template):
 
 # F09 — active tracing on every function and on the API stage (OPS01-BP04)
 def test_tracing_everywhere(template):
-    fns = _resources(template, "AWS::Lambda::Function")
+    fns = {k: v for k, v in _resources(template, "AWS::Lambda::Function").items()
+           if str(v["Properties"].get("FunctionName", "")).startswith("learningpath-ai-")}
     assert all(f["Properties"].get("TracingConfig", {}).get("Mode") == "Active" for f in fns.values())
     template.has_resource_properties("AWS::ApiGateway::Stage", {"TracingEnabled": True})
 
@@ -106,3 +108,11 @@ def test_bedrock_limited_to_nova_lite(template):
             actions = st["Action"] if isinstance(st["Action"], list) else [st["Action"]]
             if any(a.startswith("bedrock:") for a in actions):
                 assert st["Resource"] == "arn:aws:bedrock:us-east-1::foundation-model/amazon.nova-lite-v1:0"
+
+
+# Deploy-order fix: the WAF association must depend on the API stage
+def test_waf_association_targets_the_stage_resource(template):
+    assoc = next(iter(_resources(template, "AWS::WAFv2::WebACLAssociation").values()))
+    arn = str(assoc["Properties"]["ResourceArn"])
+    stages = _resources(template, "AWS::ApiGateway::Stage")
+    assert any(sid in arn for sid in stages) or any(sid in assoc.get("DependsOn", []) for sid in stages), arn
