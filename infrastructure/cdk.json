@@ -49,5 +49,6 @@
     "@aws-cdk/aws-elasticloadbalancingv2:albControllerVersion": true,
     "@aws-cdk/aws-rds:clusterDeletionProtectionByDefault": true,
     "@aws-cdk/aws-cloudfront:defaultSecurityPolicyTLSv1.2_2021": true
-  }
+  },
+  "output": "cdk.out.deploy"
 }
