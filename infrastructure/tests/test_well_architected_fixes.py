@@ -35,12 +35,12 @@ def _resources(template: Template, cfn_type: str) -> dict:
 
 
 # F06 — no duplicate Lambda definitions (REL08-BP05); the stub authorizer
-# function is gone too (F01), leaving the 7 domain handlers
-def test_seven_uniquely_named_functions(template):
+# function is gone too (F01); 8 domain handlers incl. quiz-generator
+def test_eight_uniquely_named_functions(template):
     fns = {k: v for k, v in _resources(template, "AWS::Lambda::Function").items()
            if str(v["Properties"].get("FunctionName", "")).startswith("learningpath-ai-")}
     names = collections.Counter(f["Properties"]["FunctionName"] for f in fns.values())
-    assert len(fns) == 7
+    assert len(fns) == 8
     assert "learningpath-ai-auth-authorizer" not in names
     assert all(c == 1 for c in names.values()), names
 
@@ -116,3 +116,17 @@ def test_waf_association_targets_the_stage_resource(template):
     arn = str(assoc["Properties"]["ResourceArn"])
     stages = _resources(template, "AWS::ApiGateway::Stage")
     assert any(sid in arn for sid in stages) or any(sid in assoc.get("DependsOn", []) for sid in stages), arn
+
+
+# Every route the frontend calls exists (they only worked against the mock API)
+def test_frontend_routes_exist(template):
+    resources = {k: v["Properties"].get("PathPart") for k, v in _resources(template, "AWS::ApiGateway::Resource").items()}
+    seen = set()
+    for m in _resources(template, "AWS::ApiGateway::Method").values():
+        p = m["Properties"]
+        rid = p["ResourceId"].get("Ref") if isinstance(p["ResourceId"], dict) else None
+        if rid in resources:
+            seen.add((p["HttpMethod"], resources[rid]))
+    for need in [("GET", "learning-plan"), ("POST", "learning-plan"), ("GET", "career-goal"),
+                 ("GET", "quiz"), ("POST", "quiz")]:
+        assert need in seen, need

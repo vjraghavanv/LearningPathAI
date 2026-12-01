@@ -58,6 +58,7 @@ LAMBDA_FUNCTIONS = [
     "dashboard-api",
     "progress-tracker",
     "search-service",
+    "quiz-generator",
 ]
 
 # The only model this app may call (Amazon Nova Lite)
@@ -360,6 +361,11 @@ class LearningPathAiStack(cdk.Stack):
         search_service_role = _make_role("SearchServiceRole", "search-service")
         _add_dynamo_ro(search_service_role)
 
+        # ---- quiz_generator_role -------------------------------------------
+        quiz_generator_role = _make_role("QuizGeneratorRole", "quiz-generator")
+        _add_dynamo_rw(quiz_generator_role)
+        _add_bedrock(quiz_generator_role)
+
         return {
             "resource_manager_role": resource_manager_role,
             "ai_analyzer_role": ai_analyzer_role,
@@ -368,6 +374,7 @@ class LearningPathAiStack(cdk.Stack):
             "dashboard_api_role": dashboard_api_role,
             "progress_tracker_role": progress_tracker_role,
             "search_service_role": search_service_role,
+            "quiz_generator_role": quiz_generator_role,
         }
 
     # ---------------------------------------------------------------------- #
@@ -387,6 +394,7 @@ class LearningPathAiStack(cdk.Stack):
             "dashboard-api": self.roles["dashboard_api_role"],
             "progress-tracker": self.roles["progress_tracker_role"],
             "search-service": self.roles["search_service_role"],
+            "quiz-generator": self.roles["quiz_generator_role"],
         }
 
         # The former loop of inline placeholder functions was removed: it
@@ -566,6 +574,27 @@ class LearningPathAiStack(cdk.Stack):
             description="LearningPath AI — SearchService Lambda",
         )
         functions["search-service"] = search_service_fn
+
+        # ---- Wire QuizGenerator (handler existed but was never deployed;
+        #      the Quiz page called GET/POST /quiz with no route) ----------
+        quiz_generator_fn = lambda_.Function(
+            self,
+            "QuizGeneratorRealFunction",
+            function_name="learningpath-ai-quiz-generator",
+            runtime=lambda_.Runtime.PYTHON_3_11,
+            tracing=lambda_.Tracing.ACTIVE,  # OPS01-BP04 / REL06-BP07
+            handler="quiz_generator.handler.handler",
+            code=_lambda_code("quiz_generator"),
+            role=role_map["quiz-generator"],
+            environment={
+                "DYNAMODB_TABLE_NAME": self.table.table_name,
+                "ALLOWED_ORIGIN": self.allowed_origin,
+                "BEDROCK_MODEL_ID": BEDROCK_NOVA_LITE_MODEL_ID,
+            },
+            timeout=cdk.Duration.seconds(29),
+            description="LearningPath AI — QuizGenerator Lambda (Amazon Nova Lite)",
+        )
+        functions["quiz-generator"] = quiz_generator_fn
 
         # ---- EventBridge midnight streak-reset rule (task 8.4 / 8.6) ------
         streak_reset_rule = events.Rule(
@@ -971,6 +1000,12 @@ class LearningPathAiStack(cdk.Stack):
         # /career-goal
         career_res = api.root.add_resource("career-goal")
         career_res.add_method(
+            "GET",
+            apigateway.LambdaIntegration(fn["career-goal-manager"]),
+            authorizer=cognito_authorizer,
+            authorization_type=apigateway.AuthorizationType.COGNITO,
+        )
+        career_res.add_method(
             "POST",
             apigateway.LambdaIntegration(fn["career-goal-manager"]),
             authorizer=cognito_authorizer,
@@ -987,8 +1022,15 @@ class LearningPathAiStack(cdk.Stack):
             request_parameters={"method.request.header.Content-Type": True},
         )
 
-        # /learning-plan
-        api.root.add_resource("learning-plan").add_method(
+        # /learning-plan (GET returns the active plan; the page calls it)
+        plan_res = api.root.add_resource("learning-plan")
+        plan_res.add_method(
+            "GET",
+            apigateway.LambdaIntegration(fn["ai-planner"]),
+            authorizer=cognito_authorizer,
+            authorization_type=apigateway.AuthorizationType.COGNITO,
+        )
+        plan_res.add_method(
             "POST",
             apigateway.LambdaIntegration(fn["ai-planner"]),
             authorizer=cognito_authorizer,
@@ -1018,6 +1060,23 @@ class LearningPathAiStack(cdk.Stack):
         progress_id_res.add_method(
             "PATCH",
             apigateway.LambdaIntegration(fn["progress-tracker"]),
+            authorizer=cognito_authorizer,
+            authorization_type=apigateway.AuthorizationType.COGNITO,
+            request_validator=request_validator,
+            request_parameters={"method.request.header.Content-Type": True},
+        )
+
+        # /quiz
+        quiz_res = api.root.add_resource("quiz")
+        quiz_res.add_method(
+            "GET",
+            apigateway.LambdaIntegration(fn["quiz-generator"]),
+            authorizer=cognito_authorizer,
+            authorization_type=apigateway.AuthorizationType.COGNITO,
+        )
+        quiz_res.add_method(
+            "POST",
+            apigateway.LambdaIntegration(fn["quiz-generator"]),
             authorizer=cognito_authorizer,
             authorization_type=apigateway.AuthorizationType.COGNITO,
             request_validator=request_validator,

@@ -814,6 +814,83 @@
     ]
    }
   },
+  "QuizGeneratorRoleC2A06CE3": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "AssumeRolePolicyDocument": {
+     "Statement": [
+      {
+       "Action": "sts:AssumeRole",
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "lambda.amazonaws.com"
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "Description": "Execution role for quiz-generator Lambda function",
+    "ManagedPolicyArns": [
+     {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+       ]
+      ]
+     }
+    ]
+   }
+  },
+  "QuizGeneratorRoleDefaultPolicyEBD8F062": {
+   "Type": "AWS::IAM::Policy",
+   "Properties": {
+    "PolicyDocument": {
+     "Statement": [
+      {
+       "Action": [
+        "dynamodb:PutItem",
+        "dynamodb:GetItem",
+        "dynamodb:Query",
+        "dynamodb:UpdateItem",
+        "dynamodb:DeleteItem"
+       ],
+       "Effect": "Allow",
+       "Resource": {
+        "Fn::GetAtt": [
+         "LearningPathAITableBD9B6D96",
+         "Arn"
+        ]
+       }
+      },
+      {
+       "Action": "bedrock:InvokeModel",
+       "Effect": "Allow",
+       "Resource": "arn:aws:bedrock:us-east-1::foundation-model/amazon.nova-lite-v1:0"
+      },
+      {
+       "Action": [
+        "xray:PutTraceSegments",
+        "xray:PutTelemetryRecords"
+       ],
+       "Effect": "Allow",
+       "Resource": "*"
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "PolicyName": "QuizGeneratorRoleDefaultPolicyEBD8F062",
+    "Roles": [
+     {
+      "Ref": "QuizGeneratorRoleC2A06CE3"
+     }
+    ]
+   }
+  },
   "AiPlannerRealFunctionC11F7DCB": {
    "Type": "AWS::Lambda::Function",
    "Properties": {
@@ -1206,6 +1283,53 @@
     "SearchServiceRole07C1C773"
    ]
   },
+  "QuizGeneratorRealFunction5C696B75": {
+   "Type": "AWS::Lambda::Function",
+   "Properties": {
+    "Code": {
+     "ZipFile": "def handler(event, context):\n    return {'statusCode': 200, 'body': 'placeholder'}\n"
+    },
+    "Description": "LearningPath AI — QuizGenerator Lambda (Amazon Nova Lite)",
+    "Environment": {
+     "Variables": {
+      "DYNAMODB_TABLE_NAME": {
+       "Ref": "LearningPathAITableBD9B6D96"
+      },
+      "ALLOWED_ORIGIN": {
+       "Fn::Sub": [
+        "https://main.${AppId}.amplifyapp.com",
+        {
+         "AppId": {
+          "Fn::GetAtt": [
+           "LearningPathAIFrontend",
+           "AppId"
+          ]
+         }
+        }
+       ]
+      },
+      "BEDROCK_MODEL_ID": "amazon.nova-lite-v1:0"
+     }
+    },
+    "FunctionName": "learningpath-ai-quiz-generator",
+    "Handler": "quiz_generator.handler.handler",
+    "Role": {
+     "Fn::GetAtt": [
+      "QuizGeneratorRoleC2A06CE3",
+      "Arn"
+     ]
+    },
+    "Runtime": "python3.11",
+    "Timeout": 29,
+    "TracingConfig": {
+     "Mode": "Active"
+    }
+   },
+   "DependsOn": [
+    "QuizGeneratorRoleDefaultPolicyEBD8F062",
+    "QuizGeneratorRoleC2A06CE3"
+   ]
+  },
   "StreakResetRuleA04EBF71": {
    "Type": "AWS::Events::Rule",
    "Properties": {
@@ -1354,7 +1478,7 @@
    "UpdateReplacePolicy": "Retain",
    "DeletionPolicy": "Retain"
   },
-  "LearningPathAIApiDeployment909D0499c92cb41f2a91cc2cf186b94d0cf68aea": {
+  "LearningPathAIApiDeployment909D0499a39b4f316e0581f22165ecab199dfc50": {
    "Type": "AWS::ApiGateway::Deployment",
    "Properties": {
     "Description": "LearningPath AI REST API",
@@ -1367,6 +1491,7 @@
     "LearningPathAIApianalyzeOPTIONS3E2E1C0C",
     "LearningPathAIApianalyzePOST474D6199",
     "LearningPathAIApianalyze8D257739",
+    "LearningPathAIApicareergoalGET1BE04B72",
     "LearningPathAIApicareergoalOPTIONS4E56BFAF",
     "LearningPathAIApicareergoalPOSTA465AB09",
     "LearningPathAIApicareergoalPUT528E82BF",
@@ -1374,6 +1499,7 @@
     "LearningPathAIApidashboardGETB2712D61",
     "LearningPathAIApidashboardOPTIONSE2136030",
     "LearningPathAIApidashboard044F18FC",
+    "LearningPathAIApilearningplanGET81723844",
     "LearningPathAIApilearningplanOPTIONS86668445",
     "LearningPathAIApilearningplanPOST11CF2F06",
     "LearningPathAIApilearningplan103802D9",
@@ -1384,6 +1510,10 @@
     "LearningPathAIApiprogressidBDC57A84",
     "LearningPathAIApiprogressOPTIONS8FD3DDCE",
     "LearningPathAIApiprogressB15D43E5",
+    "LearningPathAIApiquizGET7A6A2B87",
+    "LearningPathAIApiquizOPTIONS88A2A2C5",
+    "LearningPathAIApiquizPOSTDDB1014E",
+    "LearningPathAIApiquizF2372D95",
     "LearningPathAIApiresourcesidDELETE8F717C5F",
     "LearningPathAIApiresourcesidOPTIONS415BE505",
     "LearningPathAIApiresourcesidPUTD898584A",
@@ -1413,7 +1543,7 @@
      "Format": "{\"requestId\":\"$context.requestId\",\"ip\":\"$context.identity.sourceIp\",\"user\":\"$context.identity.user\",\"requestTime\":\"$context.requestTime\",\"httpMethod\":\"$context.httpMethod\",\"resourcePath\":\"$context.resourcePath\",\"status\":\"$context.status\",\"protocol\":\"$context.protocol\",\"responseLength\":\"$context.responseLength\"}"
     },
     "DeploymentId": {
-     "Ref": "LearningPathAIApiDeployment909D0499c92cb41f2a91cc2cf186b94d0cf68aea"
+     "Ref": "LearningPathAIApiDeployment909D0499a39b4f316e0581f22165ecab199dfc50"
     },
     "MethodSettings": [
      {
@@ -2372,6 +2502,115 @@
     }
    }
   },
+  "LearningPathAIApicareergoalGETApiPermissionLearningPathAiStackLearningPathAIApiADE4CC95GETcareergoal520CAB03": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::GetAtt": [
+      "CareerGoalManagerRealFunction944946EA",
+      "Arn"
+     ]
+    },
+    "Principal": "apigateway.amazonaws.com",
+    "SourceArn": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:",
+       {
+        "Ref": "AWS::Partition"
+       },
+       ":execute-api:us-east-1:",
+       {
+        "Ref": "AWS::AccountId"
+       },
+       ":",
+       {
+        "Ref": "LearningPathAIApiE567CA2F"
+       },
+       "/",
+       {
+        "Ref": "LearningPathAIApiDeploymentStageprodA20D153B"
+       },
+       "/GET/career-goal"
+      ]
+     ]
+    }
+   }
+  },
+  "LearningPathAIApicareergoalGETApiPermissionTestLearningPathAiStackLearningPathAIApiADE4CC95GETcareergoal54AC71ED": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::GetAtt": [
+      "CareerGoalManagerRealFunction944946EA",
+      "Arn"
+     ]
+    },
+    "Principal": "apigateway.amazonaws.com",
+    "SourceArn": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:",
+       {
+        "Ref": "AWS::Partition"
+       },
+       ":execute-api:us-east-1:",
+       {
+        "Ref": "AWS::AccountId"
+       },
+       ":",
+       {
+        "Ref": "LearningPathAIApiE567CA2F"
+       },
+       "/test-invoke-stage/GET/career-goal"
+      ]
+     ]
+    }
+   }
+  },
+  "LearningPathAIApicareergoalGET1BE04B72": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "AuthorizationType": "COGNITO_USER_POOLS",
+    "AuthorizerId": {
+     "Ref": "LearningPathAICognitoAuthorizer0A9298B6"
+    },
+    "HttpMethod": "GET",
+    "Integration": {
+     "IntegrationHttpMethod": "POST",
+     "Type": "AWS_PROXY",
+     "Uri": {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":apigateway:us-east-1:lambda:path/2015-03-31/functions/",
+        {
+         "Fn::GetAtt": [
+          "CareerGoalManagerRealFunction944946EA",
+          "Arn"
+         ]
+        },
+        "/invocations"
+       ]
+      ]
+     }
+    },
+    "ResourceId": {
+     "Ref": "LearningPathAIApicareergoal19C5661A"
+    },
+    "RestApiId": {
+     "Ref": "LearningPathAIApiE567CA2F"
+    }
+   }
+  },
   "LearningPathAIApicareergoalPOSTApiPermissionLearningPathAiStackLearningPathAIApiADE4CC95POSTcareergoal380FFEE6": {
    "Type": "AWS::Lambda::Permission",
    "Properties": {
@@ -2672,6 +2911,115 @@
       "StatusCode": "204"
      }
     ],
+    "ResourceId": {
+     "Ref": "LearningPathAIApilearningplan103802D9"
+    },
+    "RestApiId": {
+     "Ref": "LearningPathAIApiE567CA2F"
+    }
+   }
+  },
+  "LearningPathAIApilearningplanGETApiPermissionLearningPathAiStackLearningPathAIApiADE4CC95GETlearningplanD6B84445": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::GetAtt": [
+      "AiPlannerRealFunctionC11F7DCB",
+      "Arn"
+     ]
+    },
+    "Principal": "apigateway.amazonaws.com",
+    "SourceArn": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:",
+       {
+        "Ref": "AWS::Partition"
+       },
+       ":execute-api:us-east-1:",
+       {
+        "Ref": "AWS::AccountId"
+       },
+       ":",
+       {
+        "Ref": "LearningPathAIApiE567CA2F"
+       },
+       "/",
+       {
+        "Ref": "LearningPathAIApiDeploymentStageprodA20D153B"
+       },
+       "/GET/learning-plan"
+      ]
+     ]
+    }
+   }
+  },
+  "LearningPathAIApilearningplanGETApiPermissionTestLearningPathAiStackLearningPathAIApiADE4CC95GETlearningplanB191E680": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::GetAtt": [
+      "AiPlannerRealFunctionC11F7DCB",
+      "Arn"
+     ]
+    },
+    "Principal": "apigateway.amazonaws.com",
+    "SourceArn": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:",
+       {
+        "Ref": "AWS::Partition"
+       },
+       ":execute-api:us-east-1:",
+       {
+        "Ref": "AWS::AccountId"
+       },
+       ":",
+       {
+        "Ref": "LearningPathAIApiE567CA2F"
+       },
+       "/test-invoke-stage/GET/learning-plan"
+      ]
+     ]
+    }
+   }
+  },
+  "LearningPathAIApilearningplanGET81723844": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "AuthorizationType": "COGNITO_USER_POOLS",
+    "AuthorizerId": {
+     "Ref": "LearningPathAICognitoAuthorizer0A9298B6"
+    },
+    "HttpMethod": "GET",
+    "Integration": {
+     "IntegrationHttpMethod": "POST",
+     "Type": "AWS_PROXY",
+     "Uri": {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":apigateway:us-east-1:lambda:path/2015-03-31/functions/",
+        {
+         "Fn::GetAtt": [
+          "AiPlannerRealFunctionC11F7DCB",
+          "Arn"
+         ]
+        },
+        "/invocations"
+       ]
+      ]
+     }
+    },
     "ResourceId": {
      "Ref": "LearningPathAIApilearningplan103802D9"
     },
@@ -3365,6 +3713,308 @@
     }
    }
   },
+  "LearningPathAIApiquizF2372D95": {
+   "Type": "AWS::ApiGateway::Resource",
+   "Properties": {
+    "ParentId": {
+     "Fn::GetAtt": [
+      "LearningPathAIApiE567CA2F",
+      "RootResourceId"
+     ]
+    },
+    "PathPart": "quiz",
+    "RestApiId": {
+     "Ref": "LearningPathAIApiE567CA2F"
+    }
+   }
+  },
+  "LearningPathAIApiquizOPTIONS88A2A2C5": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "ApiKeyRequired": false,
+    "AuthorizationType": "NONE",
+    "HttpMethod": "OPTIONS",
+    "Integration": {
+     "IntegrationResponses": [
+      {
+       "ResponseParameters": {
+        "method.response.header.Access-Control-Allow-Headers": "'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token'",
+        "method.response.header.Access-Control-Allow-Origin": {
+         "Fn::Join": [
+          "",
+          [
+           "'",
+           {
+            "Fn::Sub": [
+             "https://main.${AppId}.amplifyapp.com",
+             {
+              "AppId": {
+               "Fn::GetAtt": [
+                "LearningPathAIFrontend",
+                "AppId"
+               ]
+              }
+             }
+            ]
+           },
+           "'"
+          ]
+         ]
+        },
+        "method.response.header.Vary": "'Origin'",
+        "method.response.header.Access-Control-Allow-Methods": "'OPTIONS,GET,PUT,POST,DELETE,PATCH,HEAD'"
+       },
+       "StatusCode": "204"
+      }
+     ],
+     "RequestTemplates": {
+      "application/json": "{ statusCode: 200 }"
+     },
+     "Type": "MOCK"
+    },
+    "MethodResponses": [
+     {
+      "ResponseParameters": {
+       "method.response.header.Access-Control-Allow-Headers": true,
+       "method.response.header.Access-Control-Allow-Origin": true,
+       "method.response.header.Vary": true,
+       "method.response.header.Access-Control-Allow-Methods": true
+      },
+      "StatusCode": "204"
+     }
+    ],
+    "ResourceId": {
+     "Ref": "LearningPathAIApiquizF2372D95"
+    },
+    "RestApiId": {
+     "Ref": "LearningPathAIApiE567CA2F"
+    }
+   }
+  },
+  "LearningPathAIApiquizGETApiPermissionLearningPathAiStackLearningPathAIApiADE4CC95GETquiz32756AF9": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::GetAtt": [
+      "QuizGeneratorRealFunction5C696B75",
+      "Arn"
+     ]
+    },
+    "Principal": "apigateway.amazonaws.com",
+    "SourceArn": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:",
+       {
+        "Ref": "AWS::Partition"
+       },
+       ":execute-api:us-east-1:",
+       {
+        "Ref": "AWS::AccountId"
+       },
+       ":",
+       {
+        "Ref": "LearningPathAIApiE567CA2F"
+       },
+       "/",
+       {
+        "Ref": "LearningPathAIApiDeploymentStageprodA20D153B"
+       },
+       "/GET/quiz"
+      ]
+     ]
+    }
+   }
+  },
+  "LearningPathAIApiquizGETApiPermissionTestLearningPathAiStackLearningPathAIApiADE4CC95GETquizD0D7BE20": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::GetAtt": [
+      "QuizGeneratorRealFunction5C696B75",
+      "Arn"
+     ]
+    },
+    "Principal": "apigateway.amazonaws.com",
+    "SourceArn": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:",
+       {
+        "Ref": "AWS::Partition"
+       },
+       ":execute-api:us-east-1:",
+       {
+        "Ref": "AWS::AccountId"
+       },
+       ":",
+       {
+        "Ref": "LearningPathAIApiE567CA2F"
+       },
+       "/test-invoke-stage/GET/quiz"
+      ]
+     ]
+    }
+   }
+  },
+  "LearningPathAIApiquizGET7A6A2B87": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "AuthorizationType": "COGNITO_USER_POOLS",
+    "AuthorizerId": {
+     "Ref": "LearningPathAICognitoAuthorizer0A9298B6"
+    },
+    "HttpMethod": "GET",
+    "Integration": {
+     "IntegrationHttpMethod": "POST",
+     "Type": "AWS_PROXY",
+     "Uri": {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":apigateway:us-east-1:lambda:path/2015-03-31/functions/",
+        {
+         "Fn::GetAtt": [
+          "QuizGeneratorRealFunction5C696B75",
+          "Arn"
+         ]
+        },
+        "/invocations"
+       ]
+      ]
+     }
+    },
+    "ResourceId": {
+     "Ref": "LearningPathAIApiquizF2372D95"
+    },
+    "RestApiId": {
+     "Ref": "LearningPathAIApiE567CA2F"
+    }
+   }
+  },
+  "LearningPathAIApiquizPOSTApiPermissionLearningPathAiStackLearningPathAIApiADE4CC95POSTquiz042BA2A1": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::GetAtt": [
+      "QuizGeneratorRealFunction5C696B75",
+      "Arn"
+     ]
+    },
+    "Principal": "apigateway.amazonaws.com",
+    "SourceArn": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:",
+       {
+        "Ref": "AWS::Partition"
+       },
+       ":execute-api:us-east-1:",
+       {
+        "Ref": "AWS::AccountId"
+       },
+       ":",
+       {
+        "Ref": "LearningPathAIApiE567CA2F"
+       },
+       "/",
+       {
+        "Ref": "LearningPathAIApiDeploymentStageprodA20D153B"
+       },
+       "/POST/quiz"
+      ]
+     ]
+    }
+   }
+  },
+  "LearningPathAIApiquizPOSTApiPermissionTestLearningPathAiStackLearningPathAIApiADE4CC95POSTquizE24ED12F": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::GetAtt": [
+      "QuizGeneratorRealFunction5C696B75",
+      "Arn"
+     ]
+    },
+    "Principal": "apigateway.amazonaws.com",
+    "SourceArn": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:",
+       {
+        "Ref": "AWS::Partition"
+       },
+       ":execute-api:us-east-1:",
+       {
+        "Ref": "AWS::AccountId"
+       },
+       ":",
+       {
+        "Ref": "LearningPathAIApiE567CA2F"
+       },
+       "/test-invoke-stage/POST/quiz"
+      ]
+     ]
+    }
+   }
+  },
+  "LearningPathAIApiquizPOSTDDB1014E": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "AuthorizationType": "COGNITO_USER_POOLS",
+    "AuthorizerId": {
+     "Ref": "LearningPathAICognitoAuthorizer0A9298B6"
+    },
+    "HttpMethod": "POST",
+    "Integration": {
+     "IntegrationHttpMethod": "POST",
+     "Type": "AWS_PROXY",
+     "Uri": {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":apigateway:us-east-1:lambda:path/2015-03-31/functions/",
+        {
+         "Fn::GetAtt": [
+          "QuizGeneratorRealFunction5C696B75",
+          "Arn"
+         ]
+        },
+        "/invocations"
+       ]
+      ]
+     }
+    },
+    "RequestParameters": {
+     "method.request.header.Content-Type": true
+    },
+    "RequestValidatorId": {
+     "Ref": "ContentTypeValidatorDDE6A5BD"
+    },
+    "ResourceId": {
+     "Ref": "LearningPathAIApiquizF2372D95"
+    },
+    "RestApiId": {
+     "Ref": "LearningPathAIApiE567CA2F"
+    }
+   }
+  },
   "LearningPathAIApisearch5747CAAC": {
    "Type": "AWS::ApiGateway::Resource",
    "Properties": {
@@ -3885,6 +4535,15 @@
    "UpdateReplacePolicy": "Delete",
    "DeletionPolicy": "Delete"
   },
+  "QuizGeneratorLogGroup393B440A": {
+   "Type": "AWS::Logs::LogGroup",
+   "Properties": {
+    "LogGroupName": "/aws/lambda/learningpath-ai-quiz-generator",
+    "RetentionInDays": 30
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete"
+  },
   "LearningPathAIDashboard0D6E42C9": {
    "Type": "AWS::CloudWatch::Dashboard",
    "Properties": {
@@ -4003,6 +4662,22 @@
        "\",{\"id\":\"errors\",\"stat\":\"Sum\"}],[{\"label\":\"ErrorRate (%)\",\"expression\":\"(errors / MAX([errors, invocations])) * 100\"}],[\"AWS/Lambda\",\"Duration\",\"FunctionName\",\"",
        {
         "Ref": "SearchServiceRealFunction6F9B8AC1"
+       },
+       "\",{\"stat\":\"p95\",\"yAxis\":\"right\"}]],\"yAxis\":{}}},{\"type\":\"metric\",\"width\":8,\"height\":6,\"x\":8,\"y\":12,\"properties\":{\"view\":\"timeSeries\",\"title\":\"Lambda: quiz-generator\",\"region\":\"",
+       {
+        "Ref": "AWS::Region"
+       },
+       "\",\"metrics\":[[\"AWS/Lambda\",\"Invocations\",\"FunctionName\",\"",
+       {
+        "Ref": "QuizGeneratorRealFunction5C696B75"
+       },
+       "\",{\"id\":\"invocations\",\"stat\":\"Sum\"}],[\"AWS/Lambda\",\"Errors\",\"FunctionName\",\"",
+       {
+        "Ref": "QuizGeneratorRealFunction5C696B75"
+       },
+       "\",{\"id\":\"errors\",\"stat\":\"Sum\"}],[{\"label\":\"ErrorRate (%)\",\"expression\":\"(errors / MAX([errors, invocations])) * 100\"}],[\"AWS/Lambda\",\"Duration\",\"FunctionName\",\"",
+       {
+        "Ref": "QuizGeneratorRealFunction5C696B75"
        },
        "\",{\"stat\":\"p95\",\"yAxis\":\"right\"}]],\"yAxis\":{}}},{\"type\":\"metric\",\"width\":12,\"height\":6,\"x\":0,\"y\":18,\"properties\":{\"view\":\"timeSeries\",\"title\":\"API Gateway Errors\",\"region\":\"",
        {
@@ -4485,6 +5160,71 @@
           "Name": "FunctionName",
           "Value": {
            "Ref": "SearchServiceRealFunction6F9B8AC1"
+          }
+         }
+        ],
+        "MetricName": "Invocations",
+        "Namespace": "AWS/Lambda"
+       },
+       "Period": 300,
+       "Stat": "Sum"
+      },
+      "ReturnData": false
+     }
+    ],
+    "Threshold": 5,
+    "TreatMissingData": "notBreaching"
+   }
+  },
+  "QuizGeneratorErrorRateAlarm5AD944C4": {
+   "Type": "AWS::CloudWatch::Alarm",
+   "Properties": {
+    "AlarmActions": [
+     {
+      "Ref": "LearningPathAIAlertsTopic2734107E"
+     }
+    ],
+    "AlarmDescription": "Lambda error rate > 5% for quiz-generator",
+    "AlarmName": "LearningPathAI-quiz-generator-ErrorRate",
+    "ComparisonOperator": "GreaterThanThreshold",
+    "DatapointsToAlarm": 3,
+    "EvaluationPeriods": 5,
+    "Metrics": [
+     {
+      "Expression": "(errors / MAX([errors, invocations])) * 100",
+      "Id": "expr_1",
+      "Label": "quiz-generator Error Rate (%)",
+      "ReturnData": true
+     },
+     {
+      "Id": "errors",
+      "MetricStat": {
+       "Metric": {
+        "Dimensions": [
+         {
+          "Name": "FunctionName",
+          "Value": {
+           "Ref": "QuizGeneratorRealFunction5C696B75"
+          }
+         }
+        ],
+        "MetricName": "Errors",
+        "Namespace": "AWS/Lambda"
+       },
+       "Period": 300,
+       "Stat": "Sum"
+      },
+      "ReturnData": false
+     },
+     {
+      "Id": "invocations",
+      "MetricStat": {
+       "Metric": {
+        "Dimensions": [
+         {
+          "Name": "FunctionName",
+          "Value": {
+           "Ref": "QuizGeneratorRealFunction5C696B75"
           }
          }
         ],

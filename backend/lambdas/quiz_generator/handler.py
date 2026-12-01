@@ -19,6 +19,7 @@ import boto3
 from botocore.exceptions import ClientError
 
 from shared.auth import get_user_id as _get_user_id
+from shared.bedrock_client import SYNC_MAX_ATTEMPTS, SYNC_READ_TIMEOUT_S, bedrock_config
 from shared.correlation import correlation_context
 from shared.dynamodb_client import DynamoDBClient, DynamoDBThrottlingError
 from shared.error_handler import api_response, lambda_error_handler
@@ -163,7 +164,11 @@ def handler(event: dict, context: Any) -> dict:
             num_questions = min(int(body.get("numQuestions", 5)), 10)
 
             prompt = _build_quiz_prompt(profile or {"careerGoal": "AWS Solutions Architect Professional"}, resources, num_questions)
-            bedrock_client = boto3.client("bedrock-runtime")
+            # Sync API path: stay inside the 29 s API Gateway limit (REL05-BP05)
+            bedrock_client = boto3.client(
+                "bedrock-runtime",
+                config=bedrock_config(SYNC_READ_TIMEOUT_S, SYNC_MAX_ATTEMPTS),
+            )
             result = _invoke_bedrock_quiz(prompt, bedrock_client)
 
             if result is None:
