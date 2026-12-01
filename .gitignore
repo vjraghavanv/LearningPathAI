@@ -24,3 +24,6 @@ infrastructure/cdk.out/*
 .playwright-mcp/
 .DS_Store
 .kiro/__pycache__/
+
+# CDK deploy output (contains account-specific asset manifests)
+infrastructure/cdk.out.deploy/

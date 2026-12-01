@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Outlet } from "react-router-dom";
 import { Sidebar } from "./Sidebar";
 import { ThemeToggle } from "./ThemeToggle";
+import { currentUserEmail, isAuthConfigured, signOut } from "../auth/cognito";
 import "./Layout.css";
 
 export function Layout() {
@@ -26,8 +27,13 @@ export function Layout() {
           <ThemeToggle />
         </header>
 
-        {/* Desktop top-right theme toggle */}
+        {/* Desktop top-right theme toggle + sign-out */}
         <div className="layout__desktop-actions">
+          {isAuthConfigured() && currentUserEmail() && (
+            <button className="layout__signout" onClick={signOut} title={currentUserEmail() ?? ""}>
+              Sign out
+            </button>
+          )}
           <ThemeToggle />
         </div>
 

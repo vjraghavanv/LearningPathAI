@@ -130,10 +130,32 @@ The net +6 comes from: 7 fewer Lambda functions; +3 alarms; +3 async-invoke conf
 ## Still open (next phase)
 | Finding | Why it was not in this change |
 |---|---|
-| **F01 — authorizer accepts any Bearer token (Critical)** | Needs a Cognito user pool *and* a sign-in flow in the React app. It changes how users log in, so it should be built and tested against a deployed stage rather than only offline. It is shown in amber in the after diagram. |
+| ~~F01 — authorizer accepts any Bearer token (Critical)~~ | **Fixed and verified live:** Amazon Cognito user pool, managed login with PKCE, Cognito authorizer on every method. Forged tokens get 401 (see Live evidence). |
 | F03 — automated deploy and canary rollback | Needs an IAM OIDC role in your AWS account; not created without your approval. |
 | F12 idempotency, F14 prompt hardening and Guardrails, F15–F25 | Medium or Low, planned in `recommendations.md`. |
 | Dev-tooling advisories (`npm audit`: 2 critical, 4 high in vite/vitest dependencies) | Fixing them means major version upgrades of the build toolchain; Dependabot will raise them as separate PRs. Production dependencies have no high or critical advisory (2 moderate in react-router). |
+
+## Live evidence (deployed to us-east-1, 2026-12-01)
+
+These checks ran against the deployed stack after F01 (Amazon Cognito) was added:
+
+| Check | Result |
+|---|---|
+| `GET /dashboard` with `Authorization: Bearer anything-at-all` | **401** `{"error":"UNAUTHORIZED","message":"Sign in to continue."}`. The old authorizer returned Allow for any non-empty token |
+| `GET /dashboard` with a forged user id as the token / with no header | **401** / **401** |
+| Real Cognito user (SRP sign-in) → `GET /dashboard` | **200** |
+| `POST /resources` as that user | **201**; `ai-analyzer` then called Amazon Nova Lite asynchronously (about 4 s) and stored `aiMetadata` (priorityScore 95, Intermediate, 1 hour, skills, summary) |
+| Second user → `GET /resources` | **200**, and the first user's item is **not visible** (isolation by the verified Cognito `sub`) |
+| CORS preflight from `https://evil.example` | `Access-Control-Allow-Origin` is the Amplify URL only (was `*`), so browsers on other sites are refused |
+| AWS X-Ray | Traces recorded for `/resources` (about 0.37 s), `/search` (0.46 s) and the 401 responses (0.011 s) |
+| Forced async failure (malformed event sent to `ai-analyzer`) | After Lambda's 2 retries, **1 message in `LearningPathAI-AsyncFailures`**. Before, the event was dropped silently |
+| SNS alert subscription | Created; **PendingConfirmation** until the owner clicks the AWS confirmation email |
+| Frontend | Amplify deployment from the private release bucket: job `SUCCEED`; `/` and `/plan` return 200 |
+
+Three more defects were found and fixed only by deploying, which is why they are not in the offline review:
+1. The WAF association raced the API stage, so a fresh deploy failed with "resource doesn't exist". It now targets the stage's own ARN.
+2. Amplify had no single-page-app rewrite rule, so deep links returned 404. A rewrite to `/index.html` was added.
+3. The account's CDK bootstrap assets bucket had been deleted outside CloudFormation. It was recreated with the bootstrap's own settings.
 
 ## Confirming after a deploy (needs your AWS account)
 1. Deploy: `cdk deploy --context account=<id> --parameters AlertEmail=<you>`. Confirm the SNS email subscription.

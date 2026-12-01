@@ -31,6 +31,7 @@ from aws_cdk import (
     aws_logs as logs,
     aws_cloudwatch as cloudwatch,
     aws_cloudwatch_actions as cw_actions,
+    aws_cognito as cognito,
     aws_sns as sns,
     aws_amplify as amplify,
     aws_events as events,
@@ -38,6 +39,8 @@ from aws_cdk import (
     aws_lambda_destinations as destinations,
     aws_sns_subscriptions as sns_subs,
     aws_sqs as sqs,
+    aws_s3 as s3,
+    aws_s3_deployment as s3deploy,
 )
 from constructs import Construct
 
@@ -55,9 +58,11 @@ LAMBDA_FUNCTIONS = [
     "dashboard-api",
     "progress-tracker",
     "search-service",
+    "quiz-generator",
 ]
 
-BEDROCK_NOVA_LITE_ARN = "arn:aws:bedrock:*::foundation-model/amazon.nova-lite-v1:0"
+# The only model this app may call (Amazon Nova Lite)
+BEDROCK_NOVA_LITE_MODEL_ID = "amazon.nova-lite-v1:0"
 
 
 # jsii interfaces are implemented with @jsii.implements, not by subclassing;
@@ -178,6 +183,12 @@ class LearningPathAiStack(cdk.Stack):
         )
 
         # ------------------------------------------------------------------ #
+        # 0b. Amazon Cognito user pool — real identity for every API call
+        #     (SEC02-BP04 / SEC08-BP04, finding F01)
+        # ------------------------------------------------------------------ #
+        self.user_pool, self.user_pool_client, self.user_pool_domain = self._create_auth(is_production)
+
+        # ------------------------------------------------------------------ #
         # 1. DynamoDB
         # ------------------------------------------------------------------ #
         self.table = self._create_dynamodb(is_production)
@@ -216,6 +227,11 @@ class LearningPathAiStack(cdk.Stack):
         # 7. CloudWatch Alarms + SNS
         # ------------------------------------------------------------------ #
         self._create_alarms()
+
+        # ------------------------------------------------------------------ #
+        # 8b. Frontend release: built site -> private S3 bucket -> Amplify
+        # ------------------------------------------------------------------ #
+        self.site_bucket = self._create_frontend_release()
 
         # ------------------------------------------------------------------ #
         # 9. Stack outputs
@@ -308,7 +324,8 @@ class LearningPathAiStack(cdk.Stack):
                 iam.PolicyStatement(
                     effect=iam.Effect.ALLOW,
                     actions=["bedrock:InvokeModel"],
-                    resources=[BEDROCK_NOVA_LITE_ARN],
+                    # Amazon Nova Lite only, in this stack's Region (SEC03-BP01)
+                    resources=[f"arn:aws:bedrock:{self.region}::foundation-model/{BEDROCK_NOVA_LITE_MODEL_ID}"],
                 )
             )
 
@@ -344,6 +361,11 @@ class LearningPathAiStack(cdk.Stack):
         search_service_role = _make_role("SearchServiceRole", "search-service")
         _add_dynamo_ro(search_service_role)
 
+        # ---- quiz_generator_role -------------------------------------------
+        quiz_generator_role = _make_role("QuizGeneratorRole", "quiz-generator")
+        _add_dynamo_rw(quiz_generator_role)
+        _add_bedrock(quiz_generator_role)
+
         return {
             "resource_manager_role": resource_manager_role,
             "ai_analyzer_role": ai_analyzer_role,
@@ -352,6 +374,7 @@ class LearningPathAiStack(cdk.Stack):
             "dashboard_api_role": dashboard_api_role,
             "progress_tracker_role": progress_tracker_role,
             "search_service_role": search_service_role,
+            "quiz_generator_role": quiz_generator_role,
         }
 
     # ---------------------------------------------------------------------- #
@@ -371,6 +394,7 @@ class LearningPathAiStack(cdk.Stack):
             "dashboard-api": self.roles["dashboard_api_role"],
             "progress-tracker": self.roles["progress_tracker_role"],
             "search-service": self.roles["search_service_role"],
+            "quiz-generator": self.roles["quiz_generator_role"],
         }
 
         # The former loop of inline placeholder functions was removed: it
@@ -551,6 +575,27 @@ class LearningPathAiStack(cdk.Stack):
         )
         functions["search-service"] = search_service_fn
 
+        # ---- Wire QuizGenerator (handler existed but was never deployed;
+        #      the Quiz page called GET/POST /quiz with no route) ----------
+        quiz_generator_fn = lambda_.Function(
+            self,
+            "QuizGeneratorRealFunction",
+            function_name="learningpath-ai-quiz-generator",
+            runtime=lambda_.Runtime.PYTHON_3_11,
+            tracing=lambda_.Tracing.ACTIVE,  # OPS01-BP04 / REL06-BP07
+            handler="quiz_generator.handler.handler",
+            code=_lambda_code("quiz_generator"),
+            role=role_map["quiz-generator"],
+            environment={
+                "DYNAMODB_TABLE_NAME": self.table.table_name,
+                "ALLOWED_ORIGIN": self.allowed_origin,
+                "BEDROCK_MODEL_ID": BEDROCK_NOVA_LITE_MODEL_ID,
+            },
+            timeout=cdk.Duration.seconds(29),
+            description="LearningPath AI — QuizGenerator Lambda (Amazon Nova Lite)",
+        )
+        functions["quiz-generator"] = quiz_generator_fn
+
         # ---- EventBridge midnight streak-reset rule (task 8.4 / 8.6) ------
         streak_reset_rule = events.Rule(
             self,
@@ -567,6 +612,69 @@ class LearningPathAiStack(cdk.Stack):
         )
 
         return functions
+
+    # ---------------------------------------------------------------------- #
+    # Amazon Cognito — Well-Architected SEC02-BP04, finding F01
+    # ---------------------------------------------------------------------- #
+    def _create_auth(self, is_production: bool):
+        """
+        User pool + public app client + managed login domain.
+
+        The browser uses the authorization-code flow with PKCE
+        (frontend/src/auth/cognito.ts), so no client secret exists and the
+        app never handles passwords. Callback URLs are the Amplify app and
+        local Vite dev server only.
+        """
+        pool = cognito.UserPool(
+            self,
+            "LearningPathAIUserPool",
+            user_pool_name="LearningPathAI-Users",
+            self_sign_up_enabled=True,
+            sign_in_aliases=cognito.SignInAliases(email=True),
+            auto_verify=cognito.AutoVerifiedAttrs(email=True),
+            standard_attributes=cognito.StandardAttributes(
+                email=cognito.StandardAttribute(required=True, mutable=True)
+            ),
+            password_policy=cognito.PasswordPolicy(
+                min_length=12,
+                require_lowercase=True,
+                require_uppercase=True,
+                require_digits=True,
+                require_symbols=False,
+                temp_password_validity=cdk.Duration.days(3),
+            ),
+            account_recovery=cognito.AccountRecovery.EMAIL_ONLY,
+            deletion_protection=is_production,
+            removal_policy=cdk.RemovalPolicy.RETAIN if is_production else cdk.RemovalPolicy.DESTROY,
+        )
+
+        app_origin = self.allowed_origin
+        callback_urls = [cdk.Fn.join("", [app_origin, "/"]), "http://localhost:5173/"]
+        client = pool.add_client(
+            "LearningPathAIWebClient",
+            user_pool_client_name="learningpath-ai-web",
+            generate_secret=False,  # public browser client; PKCE instead
+            auth_flows=cognito.AuthFlow(user_srp=True),
+            prevent_user_existence_errors=True,
+            id_token_validity=cdk.Duration.hours(1),
+            access_token_validity=cdk.Duration.hours(1),
+            refresh_token_validity=cdk.Duration.days(7),
+            o_auth=cognito.OAuthSettings(
+                flows=cognito.OAuthFlows(authorization_code_grant=True),
+                scopes=[cognito.OAuthScope.OPENID, cognito.OAuthScope.EMAIL],
+                callback_urls=callback_urls,
+                logout_urls=callback_urls,
+            ),
+            supported_identity_providers=[cognito.UserPoolClientIdentityProvider.COGNITO],
+        )
+
+        domain = pool.add_domain(
+            "LearningPathAIDomain",
+            cognito_domain=cognito.CognitoDomainOptions(
+                domain_prefix=f"learningpath-ai-{self.account}",
+            ),
+        )
+        return pool, client, domain
 
     # ---------------------------------------------------------------------- #
     # Async failure handling — Well-Architected REL11-BP03 / REL05-BP04
@@ -602,33 +710,6 @@ class LearningPathAiStack(cdk.Stack):
     # ---------------------------------------------------------------------- #
     def _create_api_gateway(self) -> apigateway.RestApi:
         """Create REST API with WAF, usage plan, CORS, authorizer, and security config."""
-
-        # ---- Lambda Authorizer function (task 10.1) -----------------------
-        authorizer_role = iam.Role(
-            self,
-            "AuthorizerRole",
-            assumed_by=iam.ServicePrincipal("lambda.amazonaws.com"),
-            managed_policies=[
-                iam.ManagedPolicy.from_aws_managed_policy_name(
-                    "service-role/AWSLambdaBasicExecutionRole"
-                )
-            ],
-            description="Execution role for API Gateway Lambda authorizer",
-        )
-
-        authorizer_fn = lambda_.Function(
-            self,
-            "AuthAuthorizerFunction",
-            function_name="learningpath-ai-auth-authorizer",
-            runtime=lambda_.Runtime.PYTHON_3_11,
-            tracing=lambda_.Tracing.ACTIVE,  # OPS01-BP04 / REL06-BP07
-            handler="auth_authorizer.handler.handler",
-            code=_lambda_code("auth_authorizer"),
-            role=authorizer_role,
-            environment={},
-            timeout=cdk.Duration.seconds(5),
-            description="LearningPath AI — Lambda authorizer (validates Authorization header)",
-        )
 
         # Access log group for every API request (SEC04-BP01)
         api_access_logs = logs.LogGroup(
@@ -680,6 +761,10 @@ class LearningPathAiStack(cdk.Stack):
             ),
         )
 
+        # Gateway-generated errors (401 from Cognito, 5XX) carry the CORS header
+        # too, so the browser can read them and send the user to sign-in.
+        cors_origin_header = cdk.Fn.join("", ["'", self.allowed_origin, "'"])
+
         # ---- Gateway Response: generic 500 (task 10.3) --------------------
         # Ensures unhandled Lambda exceptions return a generic message without
         # stack traces or internal details (Requirement 9.5).
@@ -693,6 +778,7 @@ class LearningPathAiStack(cdk.Stack):
             },
             response_parameters={
                 "gatewayresponse.header.Content-Type": "'application/json'",
+                "gatewayresponse.header.Access-Control-Allow-Origin": cors_origin_header,
             },
         )
 
@@ -704,10 +790,11 @@ class LearningPathAiStack(cdk.Stack):
             response_type="UNAUTHORIZED",
             status_code="401",
             response_templates={
-                "application/json": '{"error":"UNAUTHORIZED","message":"Missing or invalid Authorization header."}'
+                "application/json": '{"error":"UNAUTHORIZED","message":"Sign in to continue."}'
             },
             response_parameters={
                 "gatewayresponse.header.Content-Type": "'application/json'",
+                "gatewayresponse.header.Access-Control-Allow-Origin": cors_origin_header,
             },
         )
 
@@ -716,14 +803,17 @@ class LearningPathAiStack(cdk.Stack):
         # INVALID_MEDIA_TYPE gateway response when Content-Type validation fails.
         # The request validator below enforces Content-Type on POST/PUT methods.
 
-        # ---- Lambda TOKEN authorizer (task 10.1) --------------------------
-        token_authorizer = apigateway.TokenAuthorizer(
+        # ---- Amazon Cognito authorizer (replaces the stub TOKEN authorizer) --
+        # API Gateway verifies the ID token's signature, issuer, audience and
+        # expiry before any Lambda runs. The handlers read the verified `sub`
+        # claim (backend/shared/auth.py). Finding F01, SEC02-BP04.
+        cognito_authorizer = apigateway.CognitoUserPoolsAuthorizer(
             self,
-            "LearningPathAIAuthorizer",
-            handler=authorizer_fn,
-            authorizer_name="LearningPathAITokenAuthorizer",
+            "LearningPathAICognitoAuthorizer",
+            authorizer_name="LearningPathAICognitoAuthorizer",
+            cognito_user_pools=[self.user_pool],
             identity_source="method.request.header.Authorization",
-            results_cache_ttl=cdk.Duration.seconds(300),
+            results_cache_ttl=cdk.Duration.minutes(5),
         )
 
         # ---- Request validator for Content-Type (task 10.2) ---------------
@@ -835,14 +925,14 @@ class LearningPathAiStack(cdk.Stack):
         )
         waf_logging.node.add_dependency(waf_logs)
 
-        # Associate WAF with the API Gateway stage
+        # Associate WAF with the API Gateway stage. Using the stage's own ARN
+        # makes CloudFormation create the stage first; the former hand-built
+        # ARN had no dependency, so the association raced the stage and
+        # failed with "resource doesn't exist" on a fresh deploy.
         wafv2.CfnWebACLAssociation(
             self,
             "LearningPathAIWebACLAssociation",
-            resource_arn=cdk.Fn.sub(
-                "arn:aws:apigateway:${AWS::Region}::/restapis/${ApiId}/stages/prod",
-                {"ApiId": api.rest_api_id},
-            ),
+            resource_arn=api.deployment_stage.stage_arn,
             web_acl_arn=web_acl.attr_arn,
         )
 
@@ -870,39 +960,39 @@ class LearningPathAiStack(cdk.Stack):
         resources_res.add_method(
             "POST",
             apigateway.LambdaIntegration(fn["resource-manager"]),
-            authorizer=token_authorizer,
-            authorization_type=apigateway.AuthorizationType.CUSTOM,
+            authorizer=cognito_authorizer,
+            authorization_type=apigateway.AuthorizationType.COGNITO,
             request_validator=request_validator,
             request_parameters={"method.request.header.Content-Type": True},
         )
         resources_res.add_method(
             "GET",
             apigateway.LambdaIntegration(fn["resource-manager"]),
-            authorizer=token_authorizer,
-            authorization_type=apigateway.AuthorizationType.CUSTOM,
+            authorizer=cognito_authorizer,
+            authorization_type=apigateway.AuthorizationType.COGNITO,
         )
         resource_id_res = resources_res.add_resource("{id}")
         resource_id_res.add_method(
             "PUT",
             apigateway.LambdaIntegration(fn["resource-manager"]),
-            authorizer=token_authorizer,
-            authorization_type=apigateway.AuthorizationType.CUSTOM,
+            authorizer=cognito_authorizer,
+            authorization_type=apigateway.AuthorizationType.COGNITO,
             request_validator=request_validator,
             request_parameters={"method.request.header.Content-Type": True},
         )
         resource_id_res.add_method(
             "DELETE",
             apigateway.LambdaIntegration(fn["resource-manager"]),
-            authorizer=token_authorizer,
-            authorization_type=apigateway.AuthorizationType.CUSTOM,
+            authorizer=cognito_authorizer,
+            authorization_type=apigateway.AuthorizationType.COGNITO,
         )
 
         # /analyze
         api.root.add_resource("analyze").add_method(
             "POST",
             apigateway.LambdaIntegration(fn["ai-analyzer"]),
-            authorizer=token_authorizer,
-            authorization_type=apigateway.AuthorizationType.CUSTOM,
+            authorizer=cognito_authorizer,
+            authorization_type=apigateway.AuthorizationType.COGNITO,
             request_validator=request_validator,
             request_parameters={"method.request.header.Content-Type": True},
         )
@@ -910,28 +1000,41 @@ class LearningPathAiStack(cdk.Stack):
         # /career-goal
         career_res = api.root.add_resource("career-goal")
         career_res.add_method(
+            "GET",
+            apigateway.LambdaIntegration(fn["career-goal-manager"]),
+            authorizer=cognito_authorizer,
+            authorization_type=apigateway.AuthorizationType.COGNITO,
+        )
+        career_res.add_method(
             "POST",
             apigateway.LambdaIntegration(fn["career-goal-manager"]),
-            authorizer=token_authorizer,
-            authorization_type=apigateway.AuthorizationType.CUSTOM,
+            authorizer=cognito_authorizer,
+            authorization_type=apigateway.AuthorizationType.COGNITO,
             request_validator=request_validator,
             request_parameters={"method.request.header.Content-Type": True},
         )
         career_res.add_method(
             "PUT",
             apigateway.LambdaIntegration(fn["career-goal-manager"]),
-            authorizer=token_authorizer,
-            authorization_type=apigateway.AuthorizationType.CUSTOM,
+            authorizer=cognito_authorizer,
+            authorization_type=apigateway.AuthorizationType.COGNITO,
             request_validator=request_validator,
             request_parameters={"method.request.header.Content-Type": True},
         )
 
-        # /learning-plan
-        api.root.add_resource("learning-plan").add_method(
+        # /learning-plan (GET returns the active plan; the page calls it)
+        plan_res = api.root.add_resource("learning-plan")
+        plan_res.add_method(
+            "GET",
+            apigateway.LambdaIntegration(fn["ai-planner"]),
+            authorizer=cognito_authorizer,
+            authorization_type=apigateway.AuthorizationType.COGNITO,
+        )
+        plan_res.add_method(
             "POST",
             apigateway.LambdaIntegration(fn["ai-planner"]),
-            authorizer=token_authorizer,
-            authorization_type=apigateway.AuthorizationType.CUSTOM,
+            authorizer=cognito_authorizer,
+            authorization_type=apigateway.AuthorizationType.COGNITO,
             request_validator=request_validator,
             request_parameters={"method.request.header.Content-Type": True},
         )
@@ -940,8 +1043,8 @@ class LearningPathAiStack(cdk.Stack):
         api.root.add_resource("dashboard").add_method(
             "GET",
             apigateway.LambdaIntegration(fn["dashboard-api"]),
-            authorizer=token_authorizer,
-            authorization_type=apigateway.AuthorizationType.CUSTOM,
+            authorizer=cognito_authorizer,
+            authorization_type=apigateway.AuthorizationType.COGNITO,
         )
 
         # /progress/{id}
@@ -949,16 +1052,33 @@ class LearningPathAiStack(cdk.Stack):
         progress_id_res.add_method(
             "PUT",
             apigateway.LambdaIntegration(fn["progress-tracker"]),
-            authorizer=token_authorizer,
-            authorization_type=apigateway.AuthorizationType.CUSTOM,
+            authorizer=cognito_authorizer,
+            authorization_type=apigateway.AuthorizationType.COGNITO,
             request_validator=request_validator,
             request_parameters={"method.request.header.Content-Type": True},
         )
         progress_id_res.add_method(
             "PATCH",
             apigateway.LambdaIntegration(fn["progress-tracker"]),
-            authorizer=token_authorizer,
-            authorization_type=apigateway.AuthorizationType.CUSTOM,
+            authorizer=cognito_authorizer,
+            authorization_type=apigateway.AuthorizationType.COGNITO,
+            request_validator=request_validator,
+            request_parameters={"method.request.header.Content-Type": True},
+        )
+
+        # /quiz
+        quiz_res = api.root.add_resource("quiz")
+        quiz_res.add_method(
+            "GET",
+            apigateway.LambdaIntegration(fn["quiz-generator"]),
+            authorizer=cognito_authorizer,
+            authorization_type=apigateway.AuthorizationType.COGNITO,
+        )
+        quiz_res.add_method(
+            "POST",
+            apigateway.LambdaIntegration(fn["quiz-generator"]),
+            authorizer=cognito_authorizer,
+            authorization_type=apigateway.AuthorizationType.COGNITO,
             request_validator=request_validator,
             request_parameters={"method.request.header.Content-Type": True},
         )
@@ -967,8 +1087,8 @@ class LearningPathAiStack(cdk.Stack):
         api.root.add_resource("search").add_method(
             "GET",
             apigateway.LambdaIntegration(fn["search-service"]),
-            authorizer=token_authorizer,
-            authorization_type=apigateway.AuthorizationType.CUSTOM,
+            authorizer=cognito_authorizer,
+            authorization_type=apigateway.AuthorizationType.COGNITO,
         )
 
         return api
@@ -1246,6 +1366,14 @@ class LearningPathAiStack(cdk.Stack):
             "LearningPathAIFrontend",
             name="LearningPathAI-Frontend",
             description="LearningPath AI React + Vite frontend",
+            # Single-page app: serve index.html for client-side routes
+            custom_rules=[
+                amplify.CfnApp.CustomRuleProperty(
+                    source="</^[^.]+$|\\.(?!(css|gif|ico|jpg|js|png|txt|svg|woff|woff2|ttf|map|json|webp)$)([^.]+$)/>",
+                    target="/index.html",
+                    status="200",
+                )
+            ],
             # Build spec will be configured when the frontend source is connected.
             build_spec="\n".join(
                 [
@@ -1281,6 +1409,63 @@ class LearningPathAiStack(cdk.Stack):
         return app, branch
 
     # ---------------------------------------------------------------------- #
+    # Frontend release bucket (Amplify Hosting "deploy from Amazon S3")
+    # ---------------------------------------------------------------------- #
+    def _create_frontend_release(self) -> s3.Bucket:
+        """
+        Private, TLS-only bucket holding the built frontend under site/.
+        Only the Amplify `main` branch of this app may read it (bucket policy
+        from the Amplify Hosting user guide, "Creating a bucket policy to
+        deploy a static website from S3 using the AWS SDKs").
+        CDK uploads frontend/dist as an asset when it exists; a release is
+        then `aws amplify start-deployment --source-url s3://<bucket>/site/
+        --source-url-type BUCKET_PREFIX`.
+        """
+        bucket = s3.Bucket(
+            self,
+            "FrontendReleaseBucket",
+            block_public_access=s3.BlockPublicAccess.BLOCK_ALL,
+            encryption=s3.BucketEncryption.S3_MANAGED,
+            enforce_ssl=True,
+            versioned=False,
+            removal_policy=cdk.RemovalPolicy.DESTROY,
+            auto_delete_objects=True,
+        )
+        branch_arn_encoded = cdk.Fn.join("", [
+            "arn%3Aaws%3Aamplify%3A", self.region, "%3A", self.account,
+            "%3Aapps%2F", self.amplify_app.attr_app_id, "%2Fbranches%2Fmain",
+        ])
+        conditions = {"StringEquals": {"aws:SourceAccount": self.account, "aws:SourceArn": branch_arn_encoded}}
+        amplify_principal = iam.ServicePrincipal("amplify.amazonaws.com")
+        bucket.add_to_resource_policy(iam.PolicyStatement(
+            sid="AllowAmplifyToListSite",
+            principals=[amplify_principal],
+            actions=["s3:ListBucket"],
+            resources=[bucket.bucket_arn],
+            conditions=conditions,
+        ))
+        bucket.add_to_resource_policy(iam.PolicyStatement(
+            sid="AllowAmplifyToReadSite",
+            principals=[amplify_principal],
+            actions=["s3:GetObject"],
+            resources=[bucket.arn_for_objects("site/*")],
+            conditions=conditions,
+        ))
+
+        dist = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "frontend", "dist"))
+        if os.environ.get("CDK_BUNDLING_STACKS") != "" and os.path.isfile(os.path.join(dist, "index.html")):
+            s3deploy.BucketDeployment(
+                self,
+                "FrontendReleaseUpload",
+                sources=[s3deploy.Source.asset(dist)],
+                destination_bucket=bucket,
+                destination_key_prefix="site/",
+                prune=True,
+            )
+        cdk.CfnOutput(self, "FrontendReleaseBucketName", value=bucket.bucket_name)
+        return bucket
+
+    # ---------------------------------------------------------------------- #
     # Stack outputs — subtask 1.9
     # ---------------------------------------------------------------------- #
     def _create_outputs(self) -> None:
@@ -1303,6 +1488,16 @@ class LearningPathAiStack(cdk.Stack):
             ),
             description="Amplify frontend application URL (main branch)",
             export_name="LearningPathAI-AmplifyAppUrl",
+        )
+
+        # Values the frontend build needs (VITE_COGNITO_*)
+        cdk.CfnOutput(self, "UserPoolId", value=self.user_pool.user_pool_id)
+        cdk.CfnOutput(self, "UserPoolClientId", value=self.user_pool_client.user_pool_client_id)
+        cdk.CfnOutput(
+            self,
+            "CognitoDomainUrl",
+            value=self.user_pool_domain.base_url(),
+            description="Cognito managed login base URL (VITE_COGNITO_DOMAIN)",
         )
 
 

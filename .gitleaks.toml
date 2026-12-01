@@ -1,0 +1,12 @@
+# Secret-scan configuration: default rules plus one narrow allowlist.
+# CDK names uploaded assets by their SHA-256 content hash, e.g.
+#   "S3Key": "3f2a…e9.zip"
+# gitleaks' generic-api-key rule mistakes these for keys. Only that exact
+# line shape is allowed (no path exemption); everything else is scanned.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "CDK asset content hashes in the synthesized template"
+regexes = ['''"S3Key":\s*"[0-9a-f]{64}\.(zip|json)"''']
+regexTarget = "line"
