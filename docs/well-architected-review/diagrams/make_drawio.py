@@ -114,7 +114,7 @@ def build(after: bool) -> str:
     d.text(20, 10, 1300, 30, title, size=22, bold=True)
     d.text(20, 42, 1650, 22, "Container view of the AWS CDK stack (infrastructure/learningpath_ai/learningpath_ai_stack.py). "
            + k("Numbered red badges mark the risks listed on the right.",
-               "Green badges mark what changed; the amber badge is still open."), size=12, color="#545B64")
+               "Green badges mark what changed (all verified after deploying to us-east-1)."), size=12, color="#545B64")
 
     # Outside AWS
     u = d.users(40, 150, "Learner")
@@ -130,11 +130,12 @@ def build(after: bool) -> str:
     d.group(240, 110, 1040, 910, "Region us-east-1", kind="region")
 
     amp = d.icon(300, 150, "amplify", "frontend", "AWS Amplify<br>React + Vite frontend")
-    authz = d.icon(500, 150, "lambda_function", "compute", "Lambda authorizer<br>(TOKEN)")
+    authz = (d.icon(500, 150, "cognito", "security", "Amazon Cognito<br>user pool + managed login") if after
+             else d.icon(500, 150, "lambda_function", "compute", "Lambda authorizer<br>(TOKEN)"))
     evb = d.icon(760, 150, "eventbridge", "integration", "Amazon EventBridge<br>midnight rule")
     waf = d.icon(300, 330, "waf", "security", "AWS WAF")
     api = d.icon(500, 330, "api_gateway", "network", "Amazon API Gateway<br>REST API, stage prod")
-    lam = d.icon(760, 330, "lambda", "compute", k("AWS Lambda<br>15 functions defined", "AWS Lambda<br>8 functions"))
+    lam = d.icon(760, 330, "lambda", "compute", k("AWS Lambda<br>15 functions defined", "AWS Lambda<br>7 functions"))
     ddb = d.icon(1060, 200, "dynamodb", "database", "Amazon DynamoDB<br>single table, PITR")
     bed = d.icon(1060, 460, "bedrock", "ml", "Amazon Bedrock<br>Nova Lite (Converse)")
     cw = d.icon(620, 700, "cloudwatch_2", "management", k("Amazon CloudWatch<br>7 alarms, Lambda logs", "Amazon CloudWatch<br>10 alarms; Lambda, API, WAF logs"))
@@ -155,7 +156,7 @@ def build(after: bool) -> str:
         sqs = d.icon(1060, 700, "sqs", "integration", "Amazon SQS<br>async failure queue")
         d.edge(lam, sqs, "on_failure (3 functions)", color=GREEN, width=2, exit=(0.75, 1), entry=(0, 0.5))
         xr = d.icon(500, 580, "xray", "devtools", "AWS X-Ray")
-        d.edge(api, xr, "traces: API + 8 functions", color=GREEN, width=2, exit=(0.5, 1), entry=(0.5, 0))
+        d.edge(api, xr, "traces: API + 7 functions", color=GREEN, width=2, exit=(0.5, 1), entry=(0.5, 0))
         d.edge(waf, cw, "WAF logs", color=GREEN, width=2, exit=(0.5, 1), entry=(0, 0.5))
         mail = d.users(1060, 900, "On-call email")
         d.edge(sns, mail, "", color=GREEN, width=2, exit=(1, 0.5), entry=(0, 0.5))
@@ -180,9 +181,9 @@ def build(after: bool) -> str:
         cols = [RED] * len(items)
     else:
         items = [
-            ((548, 142), "Still open: authorizer accepts any token. Next phase: Amazon Cognito user pool and sign-in (F01)."),
+            ((548, 142), "Amazon Cognito authorizer + managed login with PKCE; forged tokens now get 401 (F01, verified live)."),
             ((166, 722), ".gitignore; secrets and generated files untracked; Pages publishes only the built frontend (F02)."),
-            ((808, 322), "8 uniquely named functions, 0 warnings; real code bundled; X-Ray on all 8 (F06, F09)."),
+            ((808, 322), "7 uniquely named functions, 0 warnings; real code bundled; X-Ray on all 7 (F06, F09)."),
             ((348, 322), "WAF: + KnownBadInputs + per-IP rate rule, WAF logs. API: Amplify-only CORS, access logs (F08)."),
             ((1108, 192), "Queries follow LastEvaluatedKey, so every page is returned (F13)."),
             ((1108, 452), "Explicit timeouts: API path 20 s and 1 attempt; async path 10 s and 2 attempts (F11)."),
@@ -190,7 +191,7 @@ def build(after: bool) -> str:
             ((668, 892), "Email subscriber; + API 5XX, p95 latency and failure-queue alarms; 3 of 5 datapoints (F04)."),
             ((166, 592), "CI: pytest, CDK synth + assertions, vitest, audits, secret scan (F03, F07)."),
         ]
-        cols = [AMBER] + [GREEN] * (len(items) - 1)
+        cols = [GREEN] * len(items)
     lines = []
     for n, (((bx, by), note), col) in enumerate(zip(items, cols), 1):
         badge(d, bx, by, n, col)
@@ -198,12 +199,14 @@ def build(after: bool) -> str:
     d.box(1330, 80, 360, 470, "<b>" + k("Risks found by the review", "What changed") + "</b><br><br>" + "<br><br>".join(lines),
           "#879196")
 
-    rows = [("Lambda functions", "15", "8"), ("CloudFormation name warnings", "14", "0"),
-            ("Functions traced", "0", "8"), ("WAF rules / logging", "1 / off", "3 / on"),
+    rows = [("Lambda functions", "15", "7"), ("CloudFormation name warnings", "14", "0"),
+            ("Functions traced", "0", "7"), ("WAF rules / logging", "1 / off", "3 / on"),
             ("Alarms / SNS subscribers", "7 / 0", "10 / 1"), ("Async failure destinations", "0", "3"),
-            ("Files tracked in git", "6,344", "131"), ("Tests, all suites", "511 pass, 7 fail", "525 pass")]
+            ("Files tracked in git", "6,344", "131"), ("Forged token on the API", "allowed", "401"),
+            ("Tests, all suites", "511 pass, 7 fail", "530 pass")]
     html = "<b>" + k("Measured before", "Measured after") + "</b><br><br>" + "<br>".join(
         f"{n}: <b><font color='{k(RED, GREEN)}'>{k(b, a)}</font></b>" for n, b, a in rows)
+    rows = rows  # noqa
     d.box(1330, 570, 360, 190, html, "#879196")
     return d.xml(k("Before", "After"))
 
